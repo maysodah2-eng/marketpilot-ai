@@ -1,0 +1,37 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+
+# Real data (keep it on Drive, not GitHub)
+data/
+raw/
+*customer*
+*messages*
+*.zip
+*.xlsx
+*.csv
+!eval/**/sample_*.csv
+!database/**/seed_*.csv
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.streamlit/secrets.toml
+
+# Node
+node_modules/
+
+# n8n local files
+.n8n/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
