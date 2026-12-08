@@ -7,6 +7,7 @@ from datetime import date
 import pandas as pd
 import streamlit as st
 
+import agents_bridge
 from data import data_loader
 from data.mock_data import AVAILABILITY_OPTIONS, NOTE_TAGS
 from utils import state, ui
@@ -18,6 +19,20 @@ lbl = state.labels()
 
 ui.page_header(t("Data input"), t("Add your {items}, daily numbers and notes. Everything is saved automatically.",
                                   items=lbl["items"].lower()))
+
+# Linked to team_data/? Say where the numbers come from, and what is missing (no invented numbers).
+if cid := profile.get("company_id"):
+    missing = project["meta"].get("team_missing", [])
+    st.caption(":material/folder_shared: " + t("Read from team_data (02_Products, 06_Baseline). "
+                                               "A new team file replaces edits made here."))
+    for key, label in (("items", lbl["items"]), ("performance", t("Daily numbers"))):
+        if key in missing:
+            st.info(f"{label}: {t(agents_bridge.NOT_AVAILABLE)}", icon=":material/info:")
+    if answers := agents_bridge.load_owner_answers(cid):
+        with st.expander(t("Owner answers (07_Owner_Answers) · {n}", n=len(answers)), icon=":material/question_answer:"):
+            for a in answers:
+                st.markdown(f"**{ui.esc(a.get('question', ''))}**  \n<span dir='auto'>{ui.esc(a.get('answer', ''))}</span>",
+                            unsafe_allow_html=True)
 
 tab_items, tab_perf, tab_notes = st.tabs([
     f":material/inventory_2: {lbl['items']}", f":material/insights: {t('Daily numbers')}", f":material/sticky_note_2: {t('Notes')}",

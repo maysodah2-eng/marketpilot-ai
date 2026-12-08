@@ -59,7 +59,37 @@ Every save shows a short confirmation message and is written to `data/projects/<
 | `data/projects/*.json` | One saved file per project (created automatically) |
 | `data/team/README.md` | File formats your teammates should send |
 
-## Connecting teammates' data
+## Team data and agents (`agents_bridge.py`)
+
+The dashboard reads the team's files from `team_data/` at the repo root (git-ignored, never uploaded).
+See `team_data/README_LOCAL.md` for where each file goes. Everything follows `docs/contracts.md`
+and is filtered by `company_id`.
+
+| Page | What comes from `team_data/` |
+|---|---|
+| 1. Project setup | **Team files** box: which files exist, link the project to a `company_id`, refresh |
+| 2. Data input | Products (`02_Products/products.csv`), daily numbers (`06_Baseline/performance.csv`), owner answers |
+| 3. Dashboard | Agent status from real outputs. If an agent is not linked: "Waiting for the agent function to be linked" |
+| 4. Content approval | Agent outputs (`agent_outputs/<company_id>/*.json`) become cards. Decisions are written to `owner_decisions/<company_id>.json` for the Main Agent. **Ask an agent** sends a contract request |
+
+A missing file shows "Not available in the current files" instead of invented numbers.
+
+**For teammates: linking an agent**
+
+```python
+import agents_bridge
+
+def my_agent(request: dict) -> dict:      # contract input (§1) -> contract output (§2)
+    ...
+
+agents_bridge.register_agent("marketing", my_agent)   # main | customer_service | marketing | seo
+```
+
+Or put `N8N_MAIN_AGENT_WEBHOOK` in `.env`, and requests go to the Main Agent webhook.
+Ready-made calls: `ask_main_agent()`, `run_marketing()`, `run_customer_service()`, `run_seo()`,
+`validate_response()` (checks a reply against the contract).
+
+## Connecting teammates' data (simple drop-folder)
 
 1. **Easiest:** put their files in `data/team/<project-id>/`
    (`agents_status.json`, `content_suggestions.json`, `items.csv`, `performance.csv`).

@@ -312,7 +312,10 @@ def fmt_ago(iso: str | None) -> str:
         return t("never")
     from datetime import datetime
     try:
-        minutes = int((datetime.now() - datetime.fromisoformat(str(iso))).total_seconds() // 60)
+        then = datetime.fromisoformat(str(iso))
+        if then.tzinfo is not None:  # contract dates carry +03:00 -> compare in local time
+            then = then.astimezone().replace(tzinfo=None)
+        minutes = int((datetime.now() - then).total_seconds() // 60)
     except ValueError:
         return str(iso)
     if minutes < 1:

@@ -105,7 +105,10 @@ def list_projects() -> list[dict]:
     files = [f for f in PROJECTS_DIR.glob("*.json") if not f.name.startswith("_")]
     if not files and USE_MOCK_DATA:
         seed_demo_projects()
-        files = [f for f in PROJECTS_DIR.glob("*.json") if not f.name.startswith("_")]
+    if create_projects_from_team_data():
+        set_active_project_id(next(iter(
+            [f.stem for f in PROJECTS_DIR.glob("*.json") if (_read_json(f, {}) or {}).get("meta", {}).get("source") == "team_data"]), None))
+    files = [f for f in PROJECTS_DIR.glob("*.json") if not f.name.startswith("_")]
     result = []
     for f in files:
         data = _read_json(f, {}) or {}
@@ -147,9 +150,36 @@ def load_project(project_id: str) -> dict:
         raise FileNotFoundError(f"Project '{project_id}' not found")
     project["id"] = project_id
     project = ensure_schema(project)
-    if sync_team_files(project):
+    changed = sync_team_files(project)
+    changed += _agents_bridge().sync_project(project)  # team_data/ (agents_bridge.py), by company_id
+    if changed:
         save_project(project)
     return project
+
+
+def _agents_bridge():
+    import agents_bridge  # lives next to app.py; imported here to avoid a circular import
+    return agents_bridge
+
+
+def create_projects_from_team_data() -> list[str]:
+    """Make one dashboard project per company in team_data/company_profiles.json (if not there yet)."""
+    bridge = _agents_bridge()
+    have = {(_read_json(f, {}) or {}).get("profile", {}).get("company_id") for f in PROJECTS_DIR.glob("*.json")}
+    created = []
+    for company in bridge.list_companies():
+        if company["company_id"] in have:
+            continue
+        fields = bridge.project_from_company(company)
+        pid, n = slugify(fields["name"]), 2  # (not create_project(): it calls list_projects() -> loop)
+        while _project_path(pid).exists():
+            pid, n = f"{slugify(fields['name'])}-{n}", n + 1
+        project = mock_data.build_empty_project(pid, fields["name"], fields["business_type"], fields["city"], fields["country"])
+        project["profile"].update(fields)
+        project["meta"]["source"] = "team_data"
+        _write_json(_project_path(pid), project)
+        created.append(pid)
+    return created
 
 
 def save_project(project: dict) -> None:

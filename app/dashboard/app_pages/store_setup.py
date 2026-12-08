@@ -8,6 +8,7 @@ from datetime import time
 import pandas as pd
 import streamlit as st
 
+import agents_bridge
 from data import data_loader
 from data.mock_data import BUSINESS_TEMPLATES, CHANNELS, CURRENCIES, WEEK_DAYS
 from utils import state, ui
@@ -79,6 +80,35 @@ with st.container(key="card_profile"):
                     profile["attribute_options"] = list(tpl["attribute_options"])
                 st.session_state.pop("editor_channels", None)
                 state.save(t("Saved"))
+                st.rerun()
+
+# ====================================================== team files (team_data/, via agents_bridge.py)
+report = agents_bridge.status_report()
+with st.expander(t("Team files (team_data)"), icon=":material/folder_shared:", expanded=bool(profile.get("company_id"))):
+    if not report["found"]:
+        st.info(t("No team_data folder found. Create it at the repo root (see team_data/README_LOCAL.md) "
+                  "or set MARKETPILOT_TEAM_DATA."), icon=":material/folder_off:")
+    else:
+        st.caption(f"`{report['path']}`")
+        if project["meta"].get("sample"):
+            st.warning(t("These are SAMPLE test files, not the real team data."), icon=":material/science:")
+        for name, ok in report["files"].items():
+            st.markdown(f":green[:material/check_circle:] `{name}`" if ok
+                        else f":gray[:material/remove_circle_outline:] `{name}` — {t(agents_bridge.NOT_AVAILABLE)}")
+        companies = agents_bridge.list_companies()
+        if companies:
+            ids = [""] + [c["company_id"] for c in companies]
+            names = {c["company_id"]: c["name"] for c in companies}
+            cur = profile.get("company_id", "")
+            c1, c2 = st.columns([3, 1.3], vertical_alignment="bottom")
+            chosen_cid = c1.selectbox(t("Linked company (company_id)"), ids, index=ids.index(cur) if cur in ids else 0,
+                                      format_func=lambda c: f"{names[c]} · {c[:8]}…" if c else t("Not linked"))
+            if c2.button(t("Link & refresh"), icon=":material/sync:", width="stretch", key="bridge_sync"):
+                profile["company_id"] = chosen_cid or None
+                project["meta"].pop("team_data_seen", None)  # pull everything in again
+                changes = agents_bridge.sync_project(project)
+                state.save(t("Updated from team_data: {changes}", changes=", ".join(t(c) for c in changes) or "—"),
+                           ":material/sync:")
                 st.rerun()
 
 # ====================================================== advanced (folded away)
