@@ -1,0 +1,227 @@
+"""Section 1: Project setup (إعداد المشروع / المتجر).
+
+One simple form for the main details. Everything else (channel accounts,
+catalog words, managing projects) is folded inside expanders."""
+
+from datetime import time
+
+import pandas as pd
+import streamlit as st
+
+import agents_bridge
+from data import data_loader
+from data.mock_data import BUSINESS_TEMPLATES, CHANNELS, CURRENCIES, WEEK_DAYS
+from utils import state, ui
+from utils.i18n import t
+
+project = state.project()
+profile = project["profile"]
+
+ui.page_header(t("Project setup"), t("Tell us about your store. You can change it any time."))
+
+
+def to_time(text: str) -> time:
+    h, m = str(text).split(":")[:2]
+    return time(int(h), int(m))
+
+
+# ====================================================== main form (the essentials)
+types = list(BUSINESS_TEMPLATES) + ([profile["business_type"]] if profile["business_type"] not in BUSINESS_TEMPLATES else [])
+currencies = CURRENCIES + ([profile["currency"]] if profile["currency"] not in CURRENCIES else [])
+current_channels = [c["channel"] for c in profile["channels"] if c.get("channel")]
+
+with st.container(key="card_profile"):
+    with st.form("profile_form", border=False):
+        c1, c2 = st.columns(2)
+        name = c1.text_input(t("Project / business name *"), value=profile["name"])
+        btype = c2.selectbox(t("Business type"), types, index=types.index(profile["business_type"]), format_func=t)
+        c3, c4 = st.columns(2)
+        city = c3.text_input(t("City"), value=profile["city"], placeholder=t("e.g. Amman"))
+        channels = c4.multiselect(t("Channels"), sorted(set(CHANNELS) | set(current_channels)),
+                                  default=current_channels, format_func=t)
+
+        with st.expander(t("More details (optional)"), icon=":material/tune:"):
+            description = st.text_area(t("Short description"), value=profile.get("description", ""),
+                                       placeholder=t("What do you sell, and who are your customers?"), height=80)
+            c5, c6 = st.columns(2)
+            country = c5.text_input(t("Country"), value=profile["country"])
+            currency = c6.selectbox(t("Currency"), currencies, index=currencies.index(profile["currency"]))
+            days = st.pills(t("Working days"), WEEK_DAYS, selection_mode="multi", default=profile["open_days"], format_func=t)
+            c7, c8 = st.columns(2)
+            open_t = c7.time_input(t("Opens at"), value=to_time(profile["open_time"]))
+            close_t = c8.time_input(t("Closes at"), value=to_time(profile["close_time"]))
+            apply_tpl = st.checkbox(t("When the business type changes, also apply its default categories and labels"), value=True)
+
+        if st.form_submit_button(t("Save"), type="primary", icon=":material/save:"):
+            if not name.strip():
+                st.error(t("Please enter a project name."))
+            elif not channels:
+                st.error(t("Add at least one channel."))
+            elif not days:
+                st.error(t("Choose at least one working day."))
+            elif close_t <= open_t:
+                st.error(t("Closing time must be after opening time."))
+            else:
+                # keep the account / "main" info of channels that stay in the list
+                old = {c["channel"]: c for c in profile["channels"]}
+                rows = [dict(old.get(ch, {"channel": ch, "handle": "", "primary": False})) for ch in channels]
+                main = next((i for i, r in enumerate(rows) if r.get("primary")), 0)
+                for i, r in enumerate(rows):
+                    r["primary"] = i == main
+                changed_type = btype != profile["business_type"]
+                profile.update({"name": name.strip(), "business_type": btype, "description": description.strip(),
+                                "city": city.strip(), "country": country.strip(), "currency": currency, "channels": rows,
+                                "open_days": [d for d in WEEK_DAYS if d in days],
+                                "open_time": open_t.strftime("%H:%M"), "close_time": close_t.strftime("%H:%M")})
+                if changed_type and apply_tpl and btype in BUSINESS_TEMPLATES:
+                    tpl = BUSINESS_TEMPLATES[btype]
+                    profile.update({k: tpl[k] for k in ("item_singular", "item_plural", "attribute_label")})
+                    profile["categories"] = list(tpl["categories"])
+                    profile["attribute_options"] = list(tpl["attribute_options"])
+                st.session_state.pop("editor_channels", None)
+                state.save(t("Saved"))
+                st.rerun()
+
+# ====================================================== team files (team_data/, via agents_bridge.py)
+report = agents_bridge.status_report()
+with st.expander(t("Team files (team_data)"), icon=":material/folder_shared:", expanded=bool(profile.get("company_id"))):
+    if not report["found"]:
+        st.info(t("No team_data folder found. Create it at the repo root (see team_data/README_LOCAL.md) "
+                  "or set MARKETPILOT_TEAM_DATA."), icon=":material/folder_off:")
+    else:
+        st.caption(f"`{report['path']}`")
+        if project["meta"].get("sample"):
+            st.warning(t("These are SAMPLE test files, not the real team data."), icon=":material/science:")
+        for name, ok in report["files"].items():
+            st.markdown(f":green[:material/check_circle:] `{name}`" if ok
+                        else f":gray[:material/remove_circle_outline:] `{name}` — {t(agents_bridge.NOT_AVAILABLE)}")
+        companies = agents_bridge.list_companies()
+        if companies:
+            ids = [""] + [c["company_id"] for c in companies]
+            names = {c["company_id"]: c["name"] for c in companies}
+            cur = profile.get("company_id", "")
+            c1, c2 = st.columns([3, 1.3], vertical_alignment="bottom")
+            chosen_cid = c1.selectbox(t("Linked company (company_id)"), ids, index=ids.index(cur) if cur in ids else 0,
+                                      format_func=lambda c: f"{names[c]} · {c[:8]}…" if c else t("Not linked"))
+            if c2.button(t("Link & refresh"), icon=":material/sync:", width="stretch", key="bridge_sync"):
+                profile["company_id"] = chosen_cid or None
+                project["meta"].pop("team_data_seen", None)  # pull everything in again
+                changes = agents_bridge.sync_project(project)
+                state.save(t("Updated from team_data: {changes}", changes=", ".join(t(c) for c in changes) or "—"),
+                           ":material/sync:")
+                st.rerun()
+
+# ====================================================== advanced (folded away)
+with st.expander(t("Channel accounts (optional)"), icon=":material/share:"):
+    st.caption(t("Add the account, link or number for each channel. Tick “Main” for the most important one."))
+    edited = st.data_editor(
+        pd.DataFrame(profile["channels"], columns=["channel", "handle", "primary"]),
+        hide_index=True, width="stretch", key="editor_channels", disabled=["channel"],
+        column_config={
+            "channel": st.column_config.TextColumn(t("Channel"), width="medium"),
+            "handle": st.column_config.TextColumn(t("Account / link / number"), width="large",
+                                                  help=t("e.g. @mystore, a page link, or a WhatsApp number")),
+            "primary": st.column_config.CheckboxColumn(t("Main"), width="small"),
+        },
+    )
+    ui.unsaved_note("editor_channels")
+    if st.button(t("Save"), type="primary", icon=":material/save:", key="save_channels",
+                 disabled=not ui.has_unsaved("editor_channels")):
+        rows = edited.fillna({"handle": "", "primary": False}).to_dict("records")
+        main = next((i for i, r in enumerate(rows) if r["primary"]), 0)
+        for i, r in enumerate(rows):
+            r["primary"] = i == main
+            r["handle"] = str(r["handle"]).strip()
+        profile["channels"] = rows
+        st.session_state.pop("editor_channels", None)
+        state.save(t("Channels saved"))
+        st.rerun()
+
+with st.expander(t("Catalog words & categories"), icon=":material/category:"):
+    with st.form("catalog_form", border=False):
+        c1, c2, c3 = st.columns(3)
+        singular = c1.text_input(t("One item is called"), value=profile["item_singular"], help=t("e.g. Product, Dish, Service"))
+        plural = c2.text_input(t("Many items are called"), value=profile["item_plural"], help=t("e.g. Products, Menu items"))
+        attr = c3.text_input(t("Extra detail column"), value=profile["attribute_label"], help=t("e.g. Material, Size, Duration"))
+        c4, c5 = st.columns(2)
+        cats = c4.text_area(t("Categories (one per line)"), value="\n".join(profile["categories"]), height=160)
+        opts = c5.text_area(t("Suggested values for “{attr}” (one per line, optional)", attr=t(profile["attribute_label"])),
+                            value="\n".join(profile["attribute_options"]), height=160)
+        if st.form_submit_button(t("Save"), type="primary", icon=":material/save:"):
+            categories = [c.strip() for c in cats.splitlines() if c.strip()]
+            if not (singular.strip() and plural.strip() and categories):
+                st.error(t("Item names and at least one category are required."))
+            else:
+                profile.update({"item_singular": singular.strip(), "item_plural": plural.strip(),
+                                "attribute_label": attr.strip() or "Details", "categories": categories,
+                                "attribute_options": [o.strip() for o in opts.splitlines() if o.strip()]})
+                state.save(t("Catalog settings saved"))
+                st.rerun()
+
+with st.expander(t("Manage projects"), icon=":material/folder_open:"):
+    projects = data_loader.list_projects()
+    for p in projects:
+        c1, c2 = st.columns([4, 1.2], vertical_alignment="center")
+        is_current = p["id"] == project["id"]
+        c1.markdown(f"**{ui.esc(p['name'])}**" + (f"  :blue-badge[{t('Active')}]" if is_current else "")
+                    + f"  \n<span class='mp-meta'>{ui.esc(t(p['business_type']))} · {ui.esc(t(p['city']) or '—')}</span>",
+                    unsafe_allow_html=True)
+        if not is_current and c2.button(t("Open"), key=f"open_{p['id']}", icon=":material/login:", width="stretch"):
+            state.switch_project(p["id"])
+            state.flash(t("Switched to {name}", name=p["name"]), ":material/swap_horiz:")
+            st.rerun()
+
+    st.divider()
+    st.markdown(f"**{t('Create a new project')}**")
+    with st.form("new_project", border=False, clear_on_submit=True):
+        c1, c2, c3 = st.columns([1.4, 1.2, 1])
+        new_name = c1.text_input(t("Name *"), placeholder=t("e.g. Petra Fashion House"))
+        new_type = c2.selectbox(t("Business type"), list(BUSINESS_TEMPLATES), format_func=t)
+        new_city = c3.text_input(t("City"), placeholder=t("e.g. Amman"))
+        if st.form_submit_button(t("Create project"), icon=":material/add:"):
+            if not new_name.strip():
+                st.error(t("Please enter a name."))
+            else:
+                pid = data_loader.create_project(new_name.strip(), new_type, new_city.strip())
+                state.switch_project(pid)
+                state.flash(t("Project “{name}” created", name=new_name.strip()))
+                st.rerun()
+
+    st.divider()
+    c1, c2, c3 = st.columns(3)
+    c1.download_button(t("Export this project (JSON)"), data_loader.export_project(project),
+                       file_name=f"{project['id']}.json", mime="application/json", icon=":material/download:", width="stretch")
+    if c2.button(t("Sync team files"), icon=":material/sync:", width="stretch",
+                 help=t("Reads new files from data/team/{pid}/", pid=project["id"])):
+        changes = data_loader.sync_team_files(project, force=True)
+        if changes:
+            state.save(t("Updated from team files: {changes}", changes=", ".join(changes)))
+            st.rerun()
+        else:
+            st.toast(t("No team files found in data/team/{pid}/", pid=project["id"]), icon=":material/folder_off:")
+    if c3.button(t("Restore the demo projects"), icon=":material/restart_alt:", width="stretch",
+                 help=t("Re-creates the furniture and café demo projects with fresh mock data.")):
+        data_loader.seed_demo_projects(overwrite=True)
+        if project["id"].startswith("demo-"):
+            state.switch_project(project["id"])
+        state.flash(t("Demo projects restored"))
+        st.rerun()
+
+    uploaded = st.file_uploader(t("Import a project JSON file"), type=["json"])
+    if uploaded and st.button(t("Import"), icon=":material/upload:"):
+        try:
+            pid = data_loader.import_project(uploaded.getvalue())
+            state.switch_project(pid)
+            state.flash(t("Project imported"))
+            st.rerun()
+        except (ValueError, UnicodeDecodeError) as err:
+            st.error(t("Could not import: {err}", err=err))
+
+    if len(projects) > 1:
+        sure = st.checkbox(t("Yes, delete “{name}” and its JSON file", name=profile["name"]))
+        if st.button(t("Delete this project"), icon=":material/delete:", disabled=not sure):
+            data_loader.delete_project(project["id"])
+            other = next(p for p in projects if p["id"] != project["id"])
+            state.switch_project(other["id"])
+            state.flash(t("Project deleted"), ":material/delete:")
+            st.rerun()

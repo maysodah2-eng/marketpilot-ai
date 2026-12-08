@@ -1,0 +1,88 @@
+"""Section 3: Dashboard (لوحة التحكم) — the 4 key numbers, 2 main charts, agent status.
+Extra charts and the raw numbers are inside an expander."""
+
+import streamlit as st
+
+import agents_bridge
+from utils import charts, metrics, state, ui
+from utils.i18n import t
+
+project = state.project()
+
+ui.page_header(t("Dashboard"), t("How {name} is performing across its channels.", name=project["profile"]["name"]))
+
+# ---------------- Filters (one row) ----------------
+PERIODS = [7, 30, 90]
+f1, f2, _ = st.columns([1.6, 1.6, 2], vertical_alignment="bottom")
+days = f1.segmented_control(t("Period"), PERIODS, format_func=lambda d: t("{n} days", n=d), default=30, required=True)
+all_channels = sorted({r["channel"] for r in project["performance"]}) or state.channel_names()
+chosen = f2.multiselect(t("Channels"), all_channels, format_func=t, placeholder=t("All channels"))
+
+df = metrics.daily(project["performance"], chosen or None)
+current, previous = metrics.split_period(df, days)
+s = metrics.summary(current, previous)
+vs = t("vs previous {n} days", n=days)
+
+if df.empty and "performance" in project["meta"].get("team_missing", []):
+    ui.empty_state(t("Performance numbers: {msg}", msg=t(agents_bridge.NOT_AVAILABLE)) + " (team_data/06_Baseline/performance.csv)")
+elif df.empty:
+    ui.empty_state(t("No performance numbers yet. Add them on the Data input page (or import a CSV)."),
+                   page="app_pages/data_input.py", action=t("Add performance numbers"))
+else:
+    # ---------------- 4 key numbers ----------------
+    ui.kpi_row([
+        ui.kpi_tile(t("Total views"), ui.fmt_num(s["views"][0]), s["views"][1], vs, icon_name="visibility", tone="indigo",
+                    help=t("Reels + posts + stories views in the chosen period.")),
+        ui.kpi_tile(t("Interactions"), ui.fmt_num(s["interactions"][0]), s["interactions"][1], vs, icon_name="favorite",
+                    tone="rose", help=t("Likes, comments, shares and saves.")),
+        ui.kpi_tile(t("Engagement rate"), f"{s['engagement_rate'][0]:.2f}%", s["engagement_rate"][1], vs, icon_name="bolt",
+                    tone="orange", help=t("Interactions divided by views. Higher means people react more to your content.")),
+        ui.kpi_tile(t("Followers now"), f"{s['total_followers']:,.0f}", None,
+                    f"{t('Net new followers')}: {s['net_followers'][0]:+,.0f}", icon_name="groups", tone="teal"),
+    ])
+
+    # ---------------- 2 main charts ----------------
+    chart_df, xfmt = metrics.resample_for_chart(current, days)
+    grain = t("per week") if days > 31 else t("per day")
+    left, right = st.columns(2, gap="medium")
+    with left:
+        with st.container(key="card_chart_views"):
+            ui.section(t("Views by content type"), t("Reels, posts and stories {grain}", grain=grain))
+            charts.show(charts.stacked_bars(chart_df, "date", {"reels_views": t("Reels"), "posts_views": t("Posts"),
+                                                               "stories_views": t("Stories")}, t("Views"), xfmt))
+    with right:
+        with st.container(key="card_chart_followers"):
+            ui.section(t("Follower movement"), t("New followers vs. unfollows {grain}", grain=grain))
+            charts.show(charts.gain_loss_bars(chart_df, "date", "followers_gained", "followers_lost", xfmt))
+
+    # ---------------- extra charts + raw numbers (folded away) ----------------
+    with st.expander(t("More charts and numbers"), icon=":material/add_chart:"):
+        left, right = st.columns(2, gap="medium")
+        with left:
+            ui.section(t("Interactions"), t("Likes, comments, shares and saves {grain}", grain=grain))
+            charts.show(charts.line_chart(chart_df, "date", "interactions", t("Interactions"), x_format=xfmt), height=220)
+        with right:
+            ui.section(t("Total followers"), t("Audience size over the period"))
+            charts.show(charts.line_chart(chart_df, "date", "total_followers", t("Followers"), x_format=xfmt), height=220)
+        table = current.assign(date=current["date"].dt.date).sort_values("date", ascending=False)
+        cols = {"date": t("Date"), "views": t("Views"), "interactions": t("Interactions"), "engagement_rate": t("Engagement %"),
+                "reels_views": t("Reels"), "posts_views": t("Posts"), "stories_views": t("Stories"),
+                "followers_gained": t("New followers"), "followers_lost": t("Unfollows"), "total_followers": t("Followers")}
+        st.dataframe(table[list(cols)], hide_index=True, width="stretch", height=260,
+                     column_config={k: st.column_config.Column(v) for k, v in cols.items()}
+                     | {"engagement_rate": st.column_config.NumberColumn(t("Engagement %"), format="%.2f")})
+
+# ---------------- Agents (one simple row each) ----------------
+with st.container(key="card_agents"):
+    ui.section(t("AI agents"), icon_name="smart_toy", tone="indigo")
+    for a in project["agents"]:
+        c1, c2, c3 = st.columns([3, 1.4, 1.2], vertical_alignment="center")
+        c1.markdown(f"<div class='mp-agent'>{ui.agent_avatar(a['agent'])}<div class='mp-agent-name'>{ui.esc(t(a['agent']))}</div></div>",
+                    unsafe_allow_html=True)
+        waiting = a.get("last_task") == agents_bridge.WAITING
+        c2.markdown(f"<span class='mp-meta'>{ui.esc(t(a['last_task']) if waiting else ui.fmt_ago(a.get('last_run')))}</span>",
+                    unsafe_allow_html=True)
+        c3.markdown(ui.badge(a["status"]))
+    if project["profile"].get("company_id") and project["meta"].get("customer_messages") is not None:
+        st.caption(":material/lock: " + t("{n} customer messages in team_data (read locally, never uploaded).",
+                                          n=project["meta"]["customer_messages"]))
