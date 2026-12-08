@@ -1,0 +1,150 @@
+"""Section 4: Content approval (موافقة المحتوى) — approve, edit or reject agent suggestions.
+Every decision is saved to the project's JSON file immediately and shows a short confirmation.
+Search, filters, the table view and manual add are inside expanders."""
+
+import pandas as pd
+import streamlit as st
+
+from data import data_loader
+from data.mock_data import CONTENT_STATUSES, CONTENT_TYPES, DEFAULT_AGENTS, now_iso
+from utils import state, ui
+from utils.i18n import t
+
+project = state.project()
+items = project["content"]
+
+ui.page_header(t("Content approval"), t("Review what the agents suggest before anything is published or sent."))
+
+
+def decide(item: dict, status: str, text: str | None = None) -> None:
+    item["status"] = status
+    item["reviewed_at"] = now_iso()
+    if text is not None:
+        item["text"] = text
+    state.save(t({"Approved": "Approved ✓", "Edited": "Edited & approved ✓", "Rejected": "Rejected",
+                  "Pending": "Moved back to pending"}[status]),
+               ":material/check_circle:" if status in ("Approved", "Edited") else ":material/info:")
+
+
+# ---------------- Status tabs with counts ----------------
+counts = {s: sum(i["status"] == s for i in items) for s in CONTENT_STATUSES}
+f_status = st.segmented_control(
+    t("Status"), CONTENT_STATUSES + ["All"], default="Pending", required=True, label_visibility="collapsed",
+    format_func=lambda s: f"{t(s)} · {counts[s] if s != 'All' else len(items)}",
+)
+
+# ---------------- Search & filters (folded away) ----------------
+with st.expander(t("Search & filters"), icon=":material/filter_list:"):
+    c1, c2, c3 = st.columns([2, 1.3, 1.3])
+    query = c1.text_input(t("Search"), placeholder=t("Search text…"))
+    f_type = c2.multiselect(t("Type"), sorted({i["type"] for i in items}), format_func=t, placeholder=t("Any type"))
+    f_agent = c3.multiselect(t("Agent"), sorted({i["agent"] for i in items}), format_func=t, placeholder=t("Any agent"))
+
+shown = [i for i in items
+         if (f_status == "All" or i["status"] == f_status)
+         and (not f_type or i["type"] in f_type)
+         and (not f_agent or i["agent"] in f_agent)
+         and (not query or query.lower() in i["text"].lower())]
+shown.sort(key=lambda i: str(i.get("created_at", "")), reverse=True)
+
+pending_shown = [i for i in shown if i["status"] == "Pending"]
+if len(pending_shown) > 1:
+    if st.button(t("Approve all {n} shown", n=len(pending_shown)), icon=":material/done_all:"):
+        for i in pending_shown:
+            i["status"], i["reviewed_at"] = "Approved", now_iso()
+        state.save(t("{n} items approved", n=len(pending_shown)))
+        st.rerun()
+
+if not shown:
+    if f_status == "Pending" and not query and not f_type and not f_agent:
+        ui.empty_state(t("All caught up — nothing waiting for approval."),
+                       page="app_pages/dashboard.py", action=t("See the dashboard"))
+    else:
+        ui.empty_state(t("Nothing matches these filters."))
+
+# ---------------- One clear card per suggestion ----------------
+for item in shown:
+    iid = item["id"]
+    with st.container(key=f"card_content_{iid}"):
+        h1, h2 = st.columns([4, 1.3], vertical_alignment="center")
+        h1.markdown(f"{ui.chips([item['type']])}{ui.chips([item['channel']], gray=True)}"
+                    f"<span class='mp-meta'>{ui.esc(t(item['agent']))} · {ui.fmt_ago(item.get('created_at'))}</span>",
+                    unsafe_allow_html=True)
+        h2.markdown(ui.badge(item["status"]))
+
+        if st.session_state.get(f"edit_{iid}"):
+            new_text = st.text_area(t("Edit the text"), value=item["text"], key=f"text_{iid}", height=130)
+            row = st.container(horizontal=True, gap="small")
+            if row.button(t("Save & approve"), key=f"save_{iid}", type="primary", icon=":material/check:"):
+                st.session_state[f"edit_{iid}"] = False
+                decide(item, "Edited", new_text.strip())
+                st.rerun()
+            if row.button(t("Cancel"), key=f"cancel_{iid}"):
+                st.session_state[f"edit_{iid}"] = False
+                st.rerun()
+        else:
+            st.markdown(f"<div class='mp-text' dir='auto'>{ui.esc(item['text'])}</div>", unsafe_allow_html=True)
+            row = st.container(horizontal=True, gap="small")
+            if row.button(t("Approve"), key=f"approve_{iid}", type="primary", icon=":material/check:",
+                          disabled=item["status"] in ("Approved", "Edited")):
+                decide(item, "Approved")
+                st.rerun()
+            if row.button(t("Edit"), key=f"editbtn_{iid}", icon=":material/edit:"):
+                st.session_state[f"edit_{iid}"] = True
+                st.rerun()
+            if row.button(t("Reject"), key=f"reject_{iid}", icon=":material/close:", disabled=item["status"] == "Rejected"):
+                decide(item, "Rejected")
+                st.rerun()
+            if item["status"] != "Pending" and row.button(t("Undo"), key=f"undo_{iid}", icon=":material/undo:", type="tertiary"):
+                decide(item, "Pending")
+                st.rerun()
+
+# ---------------- Advanced: table view + manual add (folded away) ----------------
+st.write("")
+if shown:
+    with st.expander(t("Edit in a table"), icon=":material/table_rows:"):
+        st.caption(t("Change the Status or Text directly in the table, then press Apply changes."))
+        table_key = f"editor_content_{query}_{f_status}_{f_type}_{f_agent}"
+        df = pd.DataFrame(shown)[["id", "status", "type", "channel", "agent", "text"]]
+        edited = st.data_editor(
+            df, hide_index=True, width="stretch", key=table_key, disabled=["id", "type", "channel", "agent"],
+            column_config={
+                "id": st.column_config.NumberColumn("#", width="small"),
+                "status": st.column_config.SelectboxColumn(t("Status"), options=CONTENT_STATUSES, required=True, width="small"),
+                "type": st.column_config.TextColumn(t("Type")),
+                "channel": st.column_config.TextColumn(t("Channel")),
+                "agent": st.column_config.TextColumn(t("Agent")),
+                "text": st.column_config.TextColumn(t("Text"), width="large"),
+            },
+        )
+        ui.unsaved_note(table_key)
+        if st.button(t("Apply changes"), type="primary", icon=":material/save:", key="apply_table",
+                     disabled=not ui.has_unsaved(table_key)):
+            by_id = {i["id"]: i for i in items}
+            changed = 0
+            for row in edited.to_dict("records"):
+                item = by_id[row["id"]]
+                if row["text"] != item["text"] and row["status"] == "Approved":
+                    row["status"] = "Edited"
+                if row["status"] != item["status"] or row["text"] != item["text"]:
+                    item.update(status=row["status"], text=row["text"], reviewed_at=now_iso())
+                    changed += 1
+            st.session_state.pop(table_key, None)
+            state.save(t("{n} item(s) updated", n=changed))
+            st.rerun()
+
+with st.expander(t("Add a suggestion manually"), icon=":material/add_comment:"):
+    with st.form("add_content", clear_on_submit=True, border=False):
+        c1, c2, c3 = st.columns(3)
+        ctype = c1.selectbox(t("Type"), CONTENT_TYPES, format_func=t)
+        channel = c2.selectbox(t("Channel"), state.channel_names(), format_func=t)
+        agent = c3.selectbox(t("Agent"), [a["agent"] for a in project["agents"]] or [a["agent"] for a in DEFAULT_AGENTS], format_func=t)
+        text = st.text_area(t("Text"), height=100)
+        if st.form_submit_button(t("Add suggestion"), icon=":material/add:"):
+            if text.strip():
+                items.append({"id": data_loader.next_id(items), "type": ctype, "agent": agent, "channel": channel,
+                              "text": text.strip(), "status": "Pending", "created_at": now_iso()})
+                state.save(t("Suggestion added"))
+                st.rerun()
+            else:
+                st.error(t("Please write the text."))

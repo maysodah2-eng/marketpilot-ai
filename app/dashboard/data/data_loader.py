@@ -1,0 +1,312 @@
+"""
+DATA LOADER (نقطة الربط مع ملفات الفريق)
+========================================
+The ONLY place that reads or writes data. Pages never touch files directly.
+
+Where data lives
+----------------
+data/projects/<project-id>.json   one JSON file per project / business
+                                   (profile, items, performance, notes,
+                                   agents, content). Saved automatically.
+data/team/<project-id>/            OPTIONAL drop-folder for teammates' files.
+                                   Supported file names (see data/team/README.md):
+                                     agents_status.json        -> agents panel
+                                     content_suggestions.json  -> content approval
+                                     items.csv                 -> products / items
+                                     performance.csv           -> dashboard numbers
+                                   A file is picked up when it is newer than the
+                                   last sync (on load, or with "Sync team files").
+
+To plug in an API or database later, edit `load_project()` / `save_project()`
+(or `sync_team_files()`) only — the pages will keep working.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+import pandas as pd
+
+from data import mock_data
+
+# When True and no project exists yet, the demo projects are created.
+USE_MOCK_DATA = True
+
+DATA_DIR = Path(__file__).parent
+PROJECTS_DIR = DATA_DIR / "projects"
+TEAM_DIR = DATA_DIR / "team"
+SETTINGS_FILE = PROJECTS_DIR / "_settings.json"
+
+ITEM_COLUMNS = ["id", "name", "category", "price", "attribute", "availability"]
+PERFORMANCE_COLUMNS = [
+    "date", "channel", "views", "interactions", "reels_views", "posts_views",
+    "stories_views", "followers_gained", "followers_lost", "total_followers",
+]
+
+# Other column names a teammate's file might use -> our names
+COLUMN_ALIASES = {
+    "product": "name", "product_name": "name", "item": "name", "title": "name",
+    "type": "category", "price_jod": "price", "cost": "price",
+    "material": "attribute", "size": "attribute", "details": "attribute",
+    "stock": "availability", "status": "availability",
+    "day": "date", "platform": "channel",
+    "impressions": "views", "engagement": "interactions", "engagements": "interactions",
+    "reels": "reels_views", "posts": "posts_views", "stories": "stories_views",
+    "new_followers": "followers_gained", "unfollows": "followers_lost", "followers": "total_followers",
+}
+
+
+# ---------------------------------------------------------------------------
+# Small helpers
+# ---------------------------------------------------------------------------
+def _read_json(path: Path, default=None):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError):
+        return default
+
+
+def _write_json(path: Path, data) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
+    tmp.replace(path)  # replace in one step so a crash never leaves half a file
+
+
+def slugify(text: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+    return slug or "project"
+
+
+def next_id(rows: list[dict]) -> int:
+    return max((int(r.get("id") or 0) for r in rows), default=0) + 1
+
+
+def _project_path(project_id: str) -> Path:
+    return PROJECTS_DIR / f"{project_id}.json"
+
+
+# ---------------------------------------------------------------------------
+# Projects
+# ---------------------------------------------------------------------------
+def seed_demo_projects(overwrite: bool = False) -> None:
+    for project in mock_data.build_demo_projects():
+        if overwrite or not _project_path(project["id"]).exists():
+            _write_json(_project_path(project["id"]), project)
+    if not get_active_project_id():
+        set_active_project_id(mock_data.build_demo_projects()[0]["id"])  # open the furniture demo first
+
+
+def list_projects() -> list[dict]:
+    """Short info about every saved project (newest first)."""
+    PROJECTS_DIR.mkdir(parents=True, exist_ok=True)
+    files = [f for f in PROJECTS_DIR.glob("*.json") if not f.name.startswith("_")]
+    if not files and USE_MOCK_DATA:
+        seed_demo_projects()
+        files = [f for f in PROJECTS_DIR.glob("*.json") if not f.name.startswith("_")]
+    result = []
+    for f in files:
+        data = _read_json(f, {}) or {}
+        profile = data.get("profile", {})
+        result.append({
+            "id": f.stem,
+            "name": profile.get("name", f.stem),
+            "business_type": profile.get("business_type", ""),
+            "city": profile.get("city", ""),
+            "source": data.get("meta", {}).get("source", ""),
+            "updated_at": data.get("meta", {}).get("updated_at", ""),
+        })
+    return sorted(result, key=lambda p: p["updated_at"], reverse=True)
+
+
+def ensure_schema(project: dict) -> dict:
+    """Fill any missing keys with defaults, so older or hand-made files still work."""
+    profile = project.get("profile", {})
+    base = mock_data.build_empty_project(
+        project.get("id", "project"), profile.get("name", "Untitled"),
+        profile.get("business_type", mock_data.DEFAULT_BUSINESS_TYPE),
+    )
+    for key, value in base.items():
+        project.setdefault(key, value)
+    for key, value in base["profile"].items():
+        project["profile"].setdefault(key, value)
+    for key, value in base["meta"].items():
+        project["meta"].setdefault(key, value)
+    for section in ("items", "notes", "content"):
+        for row in project[section]:
+            if not row.get("id"):
+                row["id"] = next_id(project[section])
+    return project
+
+
+def load_project(project_id: str) -> dict:
+    project = _read_json(_project_path(project_id))
+    if project is None:
+        raise FileNotFoundError(f"Project '{project_id}' not found")
+    project["id"] = project_id
+    project = ensure_schema(project)
+    if sync_team_files(project):
+        save_project(project)
+    return project
+
+
+def save_project(project: dict) -> None:
+    project["meta"]["updated_at"] = mock_data.now_iso()
+    _write_json(_project_path(project["id"]), project)
+
+
+def create_project(name: str, business_type: str, city: str = "", country: str = "Jordan") -> str:
+    existing = {p["id"] for p in list_projects()}
+    pid, n = slugify(name), 2
+    while pid in existing:
+        pid, n = f"{slugify(name)}-{n}", n + 1
+    project = mock_data.build_empty_project(pid, name, business_type, city, country)
+    _write_json(_project_path(pid), project)
+    return pid
+
+
+def delete_project(project_id: str) -> None:
+    _project_path(project_id).unlink(missing_ok=True)
+
+
+def import_project(raw: bytes) -> str:
+    """Import a project JSON file (e.g. exported from another computer)."""
+    project = json.loads(raw.decode("utf-8"))
+    if "profile" not in project:
+        raise ValueError("This JSON file has no 'profile' section — is it a MarketPilot project?")
+    name = project["profile"].get("name", "Imported project")
+    pid = project.get("id") or slugify(name)
+    if _project_path(pid).exists():
+        pid = f"{pid}-imported"
+    project["id"] = pid
+    project.setdefault("meta", {})["source"] = "import"
+    _write_json(_project_path(pid), ensure_schema(project))
+    return pid
+
+
+def export_project(project: dict) -> bytes:
+    return json.dumps(project, ensure_ascii=False, indent=2, default=str).encode("utf-8")
+
+
+def get_setting(key: str, default=None):
+    """App-wide settings saved in data/projects/_settings.json (active project, language...)."""
+    return (_read_json(SETTINGS_FILE, {}) or {}).get(key, default)
+
+
+def set_setting(key: str, value) -> None:
+    settings = _read_json(SETTINGS_FILE, {}) or {}
+    settings[key] = value
+    _write_json(SETTINGS_FILE, settings)
+
+
+def get_active_project_id() -> str | None:
+    return get_setting("active_project")
+
+
+def set_active_project_id(project_id: str) -> None:
+    set_setting("active_project", project_id)
+
+
+# ---------------------------------------------------------------------------
+# Tables (CSV import) — tolerant of different column names
+# ---------------------------------------------------------------------------
+def _normalize_columns(df: pd.DataFrame) -> pd.DataFrame:
+    df = df.copy()
+    df.columns = [re.sub(r"\s+", "_", str(c).strip().lower()) for c in df.columns]
+    return df.rename(columns={c: COLUMN_ALIASES[c] for c in df.columns if c in COLUMN_ALIASES and COLUMN_ALIASES[c] not in df.columns})
+
+
+def normalize_items(df: pd.DataFrame) -> list[dict]:
+    df = _normalize_columns(df)
+    if "name" not in df.columns:
+        raise ValueError("The file needs a 'name' (or 'product') column.")
+    for col in ITEM_COLUMNS:
+        if col not in df.columns:
+            df[col] = None
+    df["price"] = pd.to_numeric(df["price"], errors="coerce").fillna(0)
+    df["id"] = range(1, len(df) + 1)
+    df = df[ITEM_COLUMNS].dropna(subset=["name"])
+    return df.astype(object).where(df.notna(), None).to_dict("records")
+
+
+def normalize_performance(df: pd.DataFrame, default_channel: str = "Instagram") -> list[dict]:
+    df = _normalize_columns(df)
+    if "date" not in df.columns:
+        raise ValueError("The file needs a 'date' column.")
+    df["date"] = pd.to_datetime(df["date"], errors="coerce").dt.date.astype(str)
+    if "channel" not in df.columns:
+        df["channel"] = default_channel
+    for col in PERFORMANCE_COLUMNS[2:]:
+        df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0).astype(int) if col in df.columns else 0
+    if (df["views"] == 0).all():
+        df["views"] = df["reels_views"] + df["posts_views"] + df["stories_views"]
+    rows = df[PERFORMANCE_COLUMNS].to_dict("records")
+    if (df["total_followers"] == 0).all():
+        recompute_followers(rows)
+    return rows
+
+
+def recompute_followers(rows: list[dict]) -> None:
+    """Re-calculate running follower totals per channel (in date order)."""
+    rows.sort(key=lambda r: (r["channel"], r["date"]))
+    last: dict[str, int] = {}
+    for r in rows:
+        if r["channel"] in last:
+            r["total_followers"] = last[r["channel"]] + int(r["followers_gained"]) - int(r["followers_lost"])
+        last[r["channel"]] = int(r["total_followers"])
+    rows.sort(key=lambda r: (r["date"], r["channel"]))
+
+
+# ---------------------------------------------------------------------------
+# Team drop-folder
+# ---------------------------------------------------------------------------
+def team_folder(project_id: str) -> Path:
+    return TEAM_DIR / project_id
+
+
+def sync_team_files(project: dict, force: bool = False) -> list[str]:
+    """Pull in teammates' files from data/team/<project-id>/ if they are new.
+
+    Returns a list of what was updated (empty list = nothing changed).
+    Content suggestions are MERGED by id, so your approvals are kept.
+    """
+    folder = team_folder(project["id"])
+    if not folder.exists():
+        return []
+    synced = project["meta"].setdefault("team_synced", {})
+    changes = []
+
+    def is_new(path: Path) -> bool:
+        return path.exists() and (force or path.stat().st_mtime > synced.get(path.name, 0))
+
+    path = folder / "agents_status.json"
+    if is_new(path):
+        project["agents"] = _read_json(path, project["agents"])
+        changes.append("agents")
+    path = folder / "content_suggestions.json"
+    if is_new(path):
+        known = {c["id"] for c in project["content"]}
+        for item in _read_json(path, []):
+            item.setdefault("status", "Pending")
+            item.setdefault("created_at", mock_data.now_iso())
+            if item.get("id") not in known:
+                item["id"] = item.get("id") or next_id(project["content"])
+                project["content"].append(item)
+        changes.append("content")
+    path = folder / "items.csv"
+    if is_new(path):
+        project["items"] = normalize_items(pd.read_csv(path))
+        changes.append("items")
+    path = folder / "performance.csv"
+    if is_new(path):
+        project["performance"] = normalize_performance(pd.read_csv(path))
+        changes.append("performance")
+
+    for name in ("agents_status.json", "content_suggestions.json", "items.csv", "performance.csv"):
+        if (folder / name).exists():
+            synced[name] = (folder / name).stat().st_mtime
+    if changes:
+        project["meta"]["source"] = "team"
+    return changes

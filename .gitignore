@@ -35,3 +35,22 @@ node_modules/
 Thumbs.db
 .vscode/
 .idea/
+
+# ------------------------------------------------------------------
+# Streamlit dashboard (app/dashboard)
+# ------------------------------------------------------------------
+# Real team / client files: never upload
+team_data/
+**/team_data/
+team_data/03_Customer_Messages/
+team_data/04_Test_Sets/
+
+# "data/" above ignores every data folder. The dashboard keeps its CODE in
+# app/dashboard/data/, so track only its .py files and the team README.
+# Local saves (projects/*.json, users.json with password hashes, team drop-folder) stay ignored.
+!app/dashboard/data/
+app/dashboard/data/*
+!app/dashboard/data/*.py
+!app/dashboard/data/team/
+app/dashboard/data/team/*
+!app/dashboard/data/team/README.md

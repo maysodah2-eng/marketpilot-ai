@@ -1,0 +1,72 @@
+"""
+MarketPilot AI — main entry point.
+
+Run with:   python -m streamlit run app.py
+"""
+
+from pathlib import Path
+
+import streamlit as st
+
+from data import data_loader
+from utils import i18n, state, ui
+from utils.i18n import t
+
+# Paths are relative to this file, so the app runs from any folder (e.g. app/dashboard/ in the team repo)
+ASSETS = Path(__file__).resolve().parent / "assets"
+
+st.set_page_config(page_title="MarketPilot AI", page_icon=str(ASSETS / "icon.svg"), layout="wide")
+i18n.lang()          # read the saved language (عربي / English) once
+ui.inject_css()      # styles (+ right-to-left rules when Arabic)
+
+# ---------------- Not logged in -> only the login / sign-up screen ----------------
+if "user" not in st.session_state:
+    st.markdown("<style>[data-testid='stSidebar'], [data-testid='stSidebarCollapsedControl'], "
+                "[data-testid='stExpandSidebarButton'] {display:none;}</style>", unsafe_allow_html=True)
+    nav = st.navigation([st.Page("app_pages/login.py", title=t("Log in"), icon=":material/login:")], position="hidden")
+    state.show_flash()
+    nav.run()
+    st.stop()
+
+user = st.session_state.user
+st.logo(str(ASSETS / "logo.svg"), size="large", icon_image=str(ASSETS / "icon.svg"))
+
+# Load the active project into memory (first visit only)
+state.init_state()
+pending = sum(1 for c in state.project()["content"] if c["status"] == "Pending")
+
+# ---------------- The 4 sections (simple flat menu) ----------------
+nav = st.navigation([
+    st.Page("app_pages/store_setup.py", title=f"1 · {t('Project setup')}", icon=":material/storefront:"),
+    st.Page("app_pages/data_input.py", title=f"2 · {t('Data input')}", icon=":material/edit_note:"),
+    st.Page("app_pages/dashboard.py", title=f"3 · {t('Dashboard')}", icon=":material/monitoring:", default=True),
+    st.Page("app_pages/content_approval.py", title=f"4 · {t('Content approval')}" + (f" ({pending})" if pending else ""),
+            icon=":material/fact_check:"),
+])
+
+# ---------------- Sidebar: which project is open ----------------
+with st.sidebar:
+    projects = data_loader.list_projects()
+    ids = [p["id"] for p in projects]
+    names = {p["id"]: p["name"] for p in projects}
+    current = state.project()["id"]
+    chosen = st.selectbox(t("Active project"), ids, index=ids.index(current) if current in ids else 0,
+                          format_func=lambda pid: names.get(pid, pid))
+    if chosen != current:
+        state.switch_project(chosen)
+        state.flash(t("Switched to {name}", name=names[chosen]), ":material/swap_horiz:")
+        st.rerun()
+
+# ---------------- Top bar: language switch + account ----------------
+with st.container(key="topbar"):
+    _, lang_col, user_col = st.columns([5, 1.3, 1.3], vertical_alignment="center")
+    with lang_col:
+        i18n.language_toggle()
+    with user_col.popover(user["name"].split()[0], icon=":material/account_circle:", width="stretch"):
+        st.markdown(f"**{ui.esc(user['name'])}**  \n{ui.esc(user['email'])}")
+        if st.button(t("Log out"), icon=":material/logout:", width="stretch", key="logout"):
+            del st.session_state["user"]
+            st.rerun()
+
+state.show_flash()
+nav.run()
