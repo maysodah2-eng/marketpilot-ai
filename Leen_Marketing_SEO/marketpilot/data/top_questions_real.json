@@ -1,0 +1,122 @@
+{
+ "total_questions": 7948,
+ "topics": [
+  {
+   "topic": "price",
+   "count": 5263,
+   "dm": 2302,
+   "comments": 2961,
+   "types": 76
+  },
+  {
+   "topic": "availability",
+   "count": 631,
+   "dm": 515,
+   "comments": 116,
+   "types": 112
+  },
+  {
+   "topic": "sizes",
+   "count": 339,
+   "dm": 291,
+   "comments": 48,
+   "types": 27
+  },
+  {
+   "topic": "location",
+   "count": 334,
+   "dm": 127,
+   "comments": 207,
+   "types": 3
+  },
+  {
+   "topic": "wood_type",
+   "count": 169,
+   "dm": 147,
+   "comments": 22,
+   "types": 7
+  },
+  {
+   "topic": "delivery_abroad",
+   "count": 125,
+   "dm": 22,
+   "comments": 103,
+   "types": 1
+  },
+  {
+   "topic": "tailor",
+   "count": 120,
+   "dm": 108,
+   "comments": 12,
+   "types": 16
+  },
+  {
+   "topic": "delivery_fees",
+   "count": 79,
+   "dm": 57,
+   "comments": 22,
+   "types": 14
+  },
+  {
+   "topic": "delivery_time",
+   "count": 61,
+   "dm": 52,
+   "comments": 9,
+   "types": 5
+  },
+  {
+   "topic": "installments",
+   "count": 33,
+   "dm": 30,
+   "comments": 3,
+   "types": 8
+  },
+  {
+   "topic": "payment",
+   "count": 20,
+   "dm": 19,
+   "comments": 1,
+   "types": 13
+  },
+  {
+   "topic": "installation",
+   "count": 19,
+   "dm": 11,
+   "comments": 8,
+   "types": 10
+  },
+  {
+   "topic": "order_status",
+   "count": 10,
+   "dm": 10,
+   "comments": 0,
+   "types": 1
+  },
+  {
+   "topic": "warranty",
+   "count": 9,
+   "dm": 7,
+   "comments": 2,
+   "types": 8
+  }
+ ],
+ "ignored": [
+  {
+   "category": "أخرى",
+   "count": 629
+  },
+  {
+   "category": "طلب",
+   "count": 92
+  },
+  {
+   "category": "شكوى",
+   "count": 12
+  },
+  {
+   "category": "استبدال",
+   "count": 3
+  }
+ ],
+ "source": "03_Customer_Messages/faq_full.csv"
+}
