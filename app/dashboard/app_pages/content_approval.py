@@ -18,9 +18,9 @@ ui.page_header(t("Content approval"), t("Review what the agents suggest before a
 
 
 def tell_main_agent(item: dict) -> None:
-    """Write the owner's decision to team_data/owner_decisions/ (the Main Agent publishes, never the dashboard)."""
+    """Send the owner's decision to the Main Agent (it publishes, never the dashboard). No-op until it is connected."""
     if cid := project["profile"].get("company_id"):
-        agents_bridge.record_decision(cid, item)
+        agents_bridge.send_owner_decision(cid, item)
 
 
 def decide(item: dict, status: str, text: str | None = None) -> None:
@@ -168,7 +168,7 @@ with st.expander(t("Add a suggestion manually"), icon=":material/add_comment:"):
 cid = project["profile"].get("company_id")
 with st.expander(t("Ask an agent"), icon=":material/smart_toy:"):
     if not cid:
-        st.info(t("Link this project to a company in Project setup → Team files first."), icon=":material/link_off:")
+        st.info(t("Link this project to a company in Project setup → Database connection first."), icon=":material/link_off:")
     else:
         with st.form("ask_agent", border=False):
             c1, c2 = st.columns([1, 2.5])
@@ -182,6 +182,6 @@ with st.expander(t("Ask an agent"), icon=":material/smart_toy:"):
                     if resp["status"] == "error":
                         st.warning(t(resp["escalation_reason"] or "Error"), icon=":material/hourglass_empty:")
                     else:
-                        agents_bridge.sync_project(project)
+                        agents_bridge.add_response_to_project(project, resp)
                         state.save(t("New suggestion from {agent}", agent=t(agents_bridge.AGENT_LABELS[agent_key])))
                         st.rerun()

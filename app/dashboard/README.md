@@ -59,35 +59,27 @@ Every save shows a short confirmation message and is written to `data/projects/<
 | `data/projects/*.json` | One saved file per project (created automatically) |
 | `data/team/README.md` | File formats your teammates should send |
 
-## Team data and agents (`agents_bridge.py`)
+## Database and agents (`agents_bridge.py`)
 
-The dashboard reads the team's files from `team_data/` at the repo root (git-ignored, never uploaded).
-See `team_data/README_LOCAL.md` for where each file goes. Everything follows `docs/contracts.md`
-and is filtered by `company_id`.
+`agents_bridge.py` is the only file that talks to the team's system. It follows `docs/contracts.md`:
+every request and response uses the contract JSON, and every query is filtered by `company_id`.
 
-| Page | What comes from `team_data/` |
-|---|---|
-| 1. Project setup | **Team files** box: which files exist, link the project to a `company_id`, refresh |
-| 2. Data input | Products (`02_Products/products.csv`), daily numbers (`06_Baseline/performance.csv`), owner answers |
-| 3. Dashboard | Agent status from real outputs. If an agent is not linked: "Waiting for the agent function to be linked" |
-| 4. Content approval | Agent outputs (`agent_outputs/<company_id>/*.json`) become cards. Decisions are written to `owner_decisions/<company_id>.json` for the Main Agent. **Ask an agent** sends a contract request |
+* **Database:** Supabase (see `database/README.md`). Add `SUPABASE_URL` and `SUPABASE_ANON_KEY` to the
+  repo's `.env` (copy `.env.example`). Tables used: `business_profile`, `products`, `escalations`, `agent_logs`.
+  When `database/schema.sql` is added, check the `TABLES` map at the top of the file.
+* **Agents:** add `N8N_MAIN_AGENT_WEBHOOK` to `.env`, or link a Python function:
 
-A missing file shows "Not available in the current files" instead of invented numbers.
+  ```python
+  import agents_bridge
+  agents_bridge.register_agent("marketing", my_agent)   # contract input -> contract output
+  ```
 
-**For teammates: linking an agent**
+  Ready-made calls: `ask_main_agent()`, `run_marketing()`, `run_customer_service()`, `run_seo()`,
+  `validate_response()`.
 
-```python
-import agents_bridge
-
-def my_agent(request: dict) -> dict:      # contract input (§1) -> contract output (§2)
-    ...
-
-agents_bridge.register_agent("marketing", my_agent)   # main | customer_service | marketing | seo
-```
-
-Or put `N8N_MAIN_AGENT_WEBHOOK` in `.env`, and requests go to the Main Agent webhook.
-Ready-made calls: `ask_main_agent()`, `run_marketing()`, `run_customer_service()`, `run_seo()`,
-`validate_response()` (checks a reply against the contract).
+While nothing is connected, the pages say **"Waiting for the project data to be linked from the database"**
+or **"Waiting for the agent function to be linked"**. No data files are created.
+Link a project to its company in **Project setup → Database connection**.
 
 ## Connecting teammates' data (simple drop-folder)
 

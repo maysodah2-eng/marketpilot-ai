@@ -105,9 +105,8 @@ def list_projects() -> list[dict]:
     files = [f for f in PROJECTS_DIR.glob("*.json") if not f.name.startswith("_")]
     if not files and USE_MOCK_DATA:
         seed_demo_projects()
-    if create_projects_from_team_data():
-        set_active_project_id(next(iter(
-            [f.stem for f in PROJECTS_DIR.glob("*.json") if (_read_json(f, {}) or {}).get("meta", {}).get("source") == "team_data"]), None))
+    if created := create_projects_from_database():
+        set_active_project_id(created[0])
     files = [f for f in PROJECTS_DIR.glob("*.json") if not f.name.startswith("_")]
     result = []
     for f in files:
@@ -151,7 +150,7 @@ def load_project(project_id: str) -> dict:
     project["id"] = project_id
     project = ensure_schema(project)
     changed = sync_team_files(project)
-    changed += _agents_bridge().sync_project(project)  # team_data/ (agents_bridge.py), by company_id
+    changed += _agents_bridge().sync_project(project)  # database via agents_bridge.py, by company_id
     if changed:
         save_project(project)
     return project
@@ -162,12 +161,16 @@ def _agents_bridge():
     return agents_bridge
 
 
-def create_projects_from_team_data() -> list[str]:
-    """Make one dashboard project per company in team_data/company_profiles.json (if not there yet)."""
+def create_projects_from_database() -> list[str]:
+    """Make one dashboard project per company in the database's business_profile table (if not there yet).
+    Does nothing while the database is not connected."""
     bridge = _agents_bridge()
+    companies = bridge.list_companies()  # [] while the database is not connected
+    if not companies:
+        return []
     have = {(_read_json(f, {}) or {}).get("profile", {}).get("company_id") for f in PROJECTS_DIR.glob("*.json")}
     created = []
-    for company in bridge.list_companies():
+    for company in companies:
         if company["company_id"] in have:
             continue
         fields = bridge.project_from_company(company)
@@ -176,7 +179,7 @@ def create_projects_from_team_data() -> list[str]:
             pid, n = f"{slugify(fields['name'])}-{n}", n + 1
         project = mock_data.build_empty_project(pid, fields["name"], fields["business_type"], fields["city"], fields["country"])
         project["profile"].update(fields)
-        project["meta"]["source"] = "team_data"
+        project["meta"]["source"] = "database"
         _write_json(_project_path(pid), project)
         created.append(pid)
     return created

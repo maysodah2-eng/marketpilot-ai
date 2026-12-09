@@ -23,8 +23,10 @@ current, previous = metrics.split_period(df, days)
 s = metrics.summary(current, previous)
 vs = t("vs previous {n} days", n=days)
 
-if df.empty and "performance" in project["meta"].get("team_missing", []):
-    ui.empty_state(t("Performance numbers: {msg}", msg=t(agents_bridge.NOT_AVAILABLE)) + " (team_data/06_Baseline/performance.csv)")
+if df.empty and project["meta"].get("bridge") == "waiting_db":
+    ui.empty_state(t(agents_bridge.WAITING_DB))
+elif df.empty and "performance" in project["meta"].get("missing", []):
+    ui.empty_state(t("Performance numbers: {msg}", msg=t(agents_bridge.NOT_AVAILABLE)))
 elif df.empty:
     ui.empty_state(t("No performance numbers yet. Add them on the Data input page (or import a CSV)."),
                    page="app_pages/data_input.py", action=t("Add performance numbers"))
@@ -79,10 +81,7 @@ with st.container(key="card_agents"):
         c1, c2, c3 = st.columns([3, 1.4, 1.2], vertical_alignment="center")
         c1.markdown(f"<div class='mp-agent'>{ui.agent_avatar(a['agent'])}<div class='mp-agent-name'>{ui.esc(t(a['agent']))}</div></div>",
                     unsafe_allow_html=True)
-        waiting = a.get("last_task") == agents_bridge.WAITING
+        waiting = a.get("last_task") == agents_bridge.WAITING_AGENT
         c2.markdown(f"<span class='mp-meta'>{ui.esc(t(a['last_task']) if waiting else ui.fmt_ago(a.get('last_run')))}</span>",
                     unsafe_allow_html=True)
         c3.markdown(ui.badge(a["status"]))
-    if project["profile"].get("company_id") and project["meta"].get("customer_messages") is not None:
-        st.caption(":material/lock: " + t("{n} customer messages in team_data (read locally, never uploaded).",
-                                          n=project["meta"]["customer_messages"]))

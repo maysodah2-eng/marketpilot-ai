@@ -20,19 +20,14 @@ lbl = state.labels()
 ui.page_header(t("Data input"), t("Add your {items}, daily numbers and notes. Everything is saved automatically.",
                                   items=lbl["items"].lower()))
 
-# Linked to team_data/? Say where the numbers come from, and what is missing (no invented numbers).
-if cid := profile.get("company_id"):
-    missing = project["meta"].get("team_missing", [])
-    st.caption(":material/folder_shared: " + t("Read from team_data (02_Products, 06_Baseline). "
-                                               "A new team file replaces edits made here."))
-    for key, label in (("items", lbl["items"]), ("performance", t("Daily numbers"))):
-        if key in missing:
-            st.info(f"{label}: {t(agents_bridge.NOT_AVAILABLE)}", icon=":material/info:")
-    if answers := agents_bridge.load_owner_answers(cid):
-        with st.expander(t("Owner answers (07_Owner_Answers) · {n}", n=len(answers)), icon=":material/question_answer:"):
-            for a in answers:
-                st.markdown(f"**{ui.esc(a.get('question', ''))}**  \n<span dir='auto'>{ui.esc(a.get('answer', ''))}</span>",
-                            unsafe_allow_html=True)
+# Linked to a company in the database? Say where the data comes from (no invented numbers).
+if profile.get("company_id"):
+    if project["meta"].get("bridge") == "waiting_db":
+        st.info(t(agents_bridge.WAITING_DB), icon=":material/hourglass_empty:")
+    else:
+        st.caption(":material/database: " + t("Products are read from the database. A database change replaces edits made here."))
+        if "performance" in project["meta"].get("missing", []):
+            st.caption(f"{t('Daily numbers')}: {t(agents_bridge.NOT_AVAILABLE)}")
 
 tab_items, tab_perf, tab_notes = st.tabs([
     f":material/inventory_2: {lbl['items']}", f":material/insights: {t('Daily numbers')}", f":material/sticky_note_2: {t('Notes')}",
