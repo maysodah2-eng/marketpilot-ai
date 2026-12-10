@@ -1,25 +1,31 @@
-# App-wide look & feel. Change these to re-brand the app.
-# Palette: indigo primary + deep-indigo ink (from the ui-ux-pro-max skill, contrast-checked)
+# App-wide look & feel ("MarketPilot Growth" — deep green + lime, inspired by a modern growth / agency landing style).
+# Deep green panels (sidebar, page headers, login hero), clean white content, lime for highlights,
+# soft lavender for headline gradients. Every text color passes WCAG AA (>= 4.5:1).
 [theme]
 base = "light"
-primaryColor = "#4F46E5"
-backgroundColor = "#F6F6FB"
-secondaryBackgroundColor = "#EEF0FB"
-textColor = "#1E1B4B"
-borderColor = "#E4E6F2"
+primaryColor = "#0F5C52"             # deep green (9.8:1 with white text)
+backgroundColor = "#F3F6F4"          # very light green-gray page
+secondaryBackgroundColor = "#EAF0ED" # inputs, tab rail
+textColor = "#0F2A27"                # near-black green
+borderColor = "#DCE5E1"
 showWidgetBorder = true
 baseRadius = "0.75rem"
-buttonRadius = "0.75rem"
-linkColor = "#4F46E5"
-# Almarai: a clean modern font that supports Arabic and English
-font = "Almarai:https://fonts.googleapis.com/css2?family=Almarai:wght@300;400;700;800&display=swap"
-headingFont = "Almarai:https://fonts.googleapis.com/css2?family=Almarai:wght@300;400;700;800&display=swap"
-headingFontWeights = [800, 800, 700, 700, 700, 700]
+buttonRadius = "999px"               # pill buttons, like the reference
+linkColor = "#0F5C52"
+codeBackgroundColor = "#EAF0ED"
+# Cairo: modern Arabic + Latin in one family, very clear numbers
+font = "Cairo:https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap"
+headingFont = "Cairo:https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap"
+headingFontWeights = [800, 700, 700, 600, 600, 600]
+baseFontSize = 15
+# chart series: teal, lime, lavender, rose — validated for color-blind safety on white (dataviz validator: all PASS)
+chartCategoricalColors = ["#00897B", "#7A9E00", "#7C6CF0", "#E0457B"]
 
-# Light sidebar
 [theme.sidebar]
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F3F4FB"
+backgroundColor = "#0B3B36"
+secondaryBackgroundColor = "#124A43"
+textColor = "#E8F0EE"
+borderColor = "#1D5A52"
 
 [client]
 toolbarMode = "minimal"

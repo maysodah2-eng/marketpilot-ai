@@ -8,7 +8,7 @@ import streamlit as st
 import agents_bridge
 from data import data_loader
 from data.mock_data import CONTENT_STATUSES, CONTENT_TYPES, DEFAULT_AGENTS, now_iso
-from utils import state, ui
+from utils import project_dialogs, results, state, ui
 from utils.i18n import t
 
 project = state.project()
@@ -18,9 +18,9 @@ ui.page_header(t("Content approval"), t("Review what the agents suggest before a
 
 
 def tell_main_agent(item: dict) -> None:
-    """Write the owner's decision to team_data/owner_decisions/ (the Main Agent publishes, never the dashboard)."""
+    """Send the owner's decision to the Main Agent (it publishes, never the dashboard). No-op until it is connected."""
     if cid := project["profile"].get("company_id"):
-        agents_bridge.record_decision(cid, item)
+        agents_bridge.send_owner_decision(cid, item)
 
 
 def decide(item: dict, status: str, text: str | None = None) -> None:
@@ -74,7 +74,7 @@ if not shown:
 # ---------------- One clear card per suggestion ----------------
 for item in shown:
     iid = item["id"]
-    with st.container(key=f"card_content_{iid}"):
+    with st.container(key=f"card_content_{str(item['status']).lower()}_{iid}"):  # status -> colored stripe (ui.py)
         h1, h2 = st.columns([4, 1.3], vertical_alignment="center")
         h1.markdown(f"{ui.chips([item['type']])}{ui.chips([item['channel']], gray=True)}"
                     f"<span class='mp-meta'>{ui.esc(t(item['agent']))} · {ui.fmt_ago(item.get('created_at'))}</span>",
@@ -82,9 +82,9 @@ for item in shown:
         h2.markdown(ui.badge(item["status"]))
         if item.get("escalation_reason"):
             st.warning(t("Needs your decision: {reason}", reason=t(item["escalation_reason"])), icon=":material/priority_high:")
-        if item.get("confidence") is not None or item.get("sources"):
-            st.caption(t("Confidence {c:.0%}", c=float(item.get("confidence") or 0)) +
-                       (f" · {t('Sources')}: {', '.join(item.get('sources') or [])}" if item.get("sources") else ""))
+        meta_bits = ([t("Confidence {c:.0%}", c=float(item["confidence"]))] if item.get("confidence") is not None else []) +                     ([f"{t('Sources')}: {', '.join(item['sources'])}"] if item.get("sources") else [])
+        if meta_bits:
+            st.caption(" · ".join(meta_bits))
 
         if st.session_state.get(f"edit_{iid}"):
             new_text = st.text_area(t("Edit the text"), value=item["text"], key=f"text_{iid}", height=130)
@@ -166,22 +166,51 @@ with st.expander(t("Add a suggestion manually"), icon=":material/add_comment:"):
 
 # ---------------- Ask an agent (agents_bridge.py, contract format) ----------------
 cid = project["profile"].get("company_id")
+CHOICES = list(agents_bridge.TEAM_TASKS) + ["customer_service", "main"]
+
+
+def choice_label(c: str) -> str:
+    if c in agents_bridge.TEAM_TASKS:
+        agent, label = agents_bridge.TEAM_TASKS[c]
+        return f"{t(agents_bridge.AGENT_LABELS[agent])} · {t(label)}"
+    return t(agents_bridge.AGENT_LABELS[c])
+
+
 with st.expander(t("Ask an agent"), icon=":material/smart_toy:"):
     if not cid:
-        st.info(t("Link this project to a company in Project setup → Team files first."), icon=":material/link_off:")
+        st.info(t("Link this project to a company in Project setup → Team connections first."), icon=":material/link_off:")
     else:
+        st.markdown(f"<div class='mp-meta'>{ui.esc(t('Plans and captions follow this strategy:'))}</div>"
+                    f"{project_dialogs.strategy_chips(project['profile'])}", unsafe_allow_html=True)
         with st.form("ask_agent", border=False):
+            choice = st.selectbox(t("What do you need?"), CHOICES, key="ask_agent_key", format_func=choice_label)
             c1, c2 = st.columns([1, 2.5])
-            agent_key = c1.selectbox(t("Agent"), agents_bridge.AGENT_KEYS, key="ask_agent_key", format_func=lambda k: t(agents_bridge.AGENT_LABELS[k]))
-            message = c2.text_input(t("Request"), placeholder=t("e.g. Write 2 Instagram posts about youth rooms"))
+            per_week = c1.number_input(t("Posts per week"), 1, 14, 5, help=t("For the weekly content plan."))
+            message = c2.text_input(t("Message (Customer Service / Main Agent)"),
+                                    placeholder=t("e.g. How much is the youth bedroom?"))
             if st.form_submit_button(t("Send"), icon=":material/send:"):
-                if not message.strip():
-                    st.error(t("Please write the text."))
+                if choice in agents_bridge.TEAM_TASKS:
+                    params = {"posts_per_week": int(per_week)} if choice in ("plan_content", "write_captions") else {}
+                    # the project's marketing goal + paid ads / organic go to the agents as context
+                    resp = agents_bridge.call_team_task(cid, choice, params,
+                                                        agents_bridge.strategy_context(project["profile"]))
+                elif message.strip():
+                    resp = agents_bridge.AGENT_FUNCTIONS[choice](cid, message.strip())
                 else:
-                    resp = agents_bridge.AGENT_FUNCTIONS[agent_key](cid, message.strip())
-                    if resp["status"] == "error":
-                        st.warning(t(resp["escalation_reason"] or "Error"), icon=":material/hourglass_empty:")
-                    else:
-                        agents_bridge.sync_project(project)
-                        state.save(t("New suggestion from {agent}", agent=t(agents_bridge.AGENT_LABELS[agent_key])))
+                    resp = None
+                    st.error(t("Please write the text."))
+                if resp is not None:
+                    added = agents_bridge.add_response_to_project(project, resp) if resp["status"] != "error" else 0
+                    st.session_state["agent_result"] = resp
+                    if added:
+                        state.save(t("{n} new suggestion(s) to review", n=added))
                         st.rerun()
+
+        resp = st.session_state.get("agent_result")
+        if resp:
+            if resp["status"] == "error":
+                st.warning(t(resp.get("escalation_reason") or "Error"), icon=":material/hourglass_empty:")
+            else:
+                st.success(f"{t(agents_bridge.AGENT_LABELS.get(resp['agent'], resp['agent']))}: {resp.get('reply', '')}",
+                           icon=":material/task_alt:")
+                results.render(resp)

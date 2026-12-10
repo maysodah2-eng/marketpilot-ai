@@ -11,13 +11,51 @@ import streamlit as st
 import agents_bridge
 from data import data_loader
 from data.mock_data import BUSINESS_TEMPLATES, CHANNELS, CURRENCIES, WEEK_DAYS
-from utils import state, ui
+from utils import project_dialogs, state, ui
 from utils.i18n import t
 
 project = state.project()
 profile = project["profile"]
 
 ui.page_header(t("Project setup"), t("Tell us about your store. You can change it any time."))
+
+# ====================================================== your projects (create / open / delete)
+with st.container(key="card_projects"):
+    h1, h2 = st.columns([3, 1.3], vertical_alignment="center")
+    h1.markdown(f"<div class='mp-section'>{ui.icon_chip('folder_open', 'indigo')}<span>{ui.esc(t('Your projects'))}</span></div>",
+                unsafe_allow_html=True)
+    if h2.button(t("Create project"), type="primary", icon=":material/add:", width="stretch", key="create_project_btn"):
+        project_dialogs.open_create_dialog()
+    all_projects = data_loader.list_projects()
+    for p in all_projects:
+        is_current = p["id"] == project["id"]
+        with st.container(key=f"projrow_{p['id']}"):
+            c1, c2, c3 = st.columns([4.2, 1.1, 0.55], vertical_alignment="center")
+            c1.markdown(
+                f"<div class='mp-proj-name'>{ui.esc(p['name'])}"
+                + (f" <span class='mp-chip green'>{ui.esc(t('Active'))}</span>" if is_current else "") + "</div>"
+                f"<div class='mp-meta'>{ui.esc(t(p['business_type']))} · {ui.esc(t(p['city']) or '—')}</div>"
+                f"<div class='mp-proj-chips'>{project_dialogs.strategy_chips(p)}</div>", unsafe_allow_html=True)
+            if not is_current and c2.button(t("Open"), key=f"open_{p['id']}", icon=":material/login:", width="stretch"):
+                state.switch_project(p["id"])
+                state.flash(t("Switched to {name}", name=p["name"]), ":material/swap_horiz:")
+                st.rerun()
+            if c3.button("", key=f"delete_{p['id']}", icon=":material/delete:", help=t("Delete this project"),
+                         disabled=len(all_projects) < 2, width="stretch"):
+                project_dialogs.open_delete_dialog(p["id"], p["name"])
+
+# ====================================================== marketing strategy of the open project (sent to the agents)
+with st.container(key="card_strategy"):
+    ui.section(t("Marketing strategy"), t("The agents use this when they build the weekly plan and write captions."),
+               icon_name="flag", tone="green")
+    fields = project_dialogs.strategy_inputs(f"strat_{project['id']}", profile.get("marketing_goal", ""),
+                                             bool(profile.get("paid_ads")), profile.get("ads_budget"), profile.get("currency", "JOD"))
+    changed = any(fields[k] != profile.get(k) for k in fields)
+    if st.button(t("Save strategy"), type="primary", icon=":material/save:", key="save_strategy",
+                 disabled=not changed and bool(profile.get("marketing_goal"))):
+        profile.update(fields)
+        state.save(t("Strategy saved — the agents will use it from now on"), ":material/flag:")
+        st.rerun()
 
 
 def to_time(text: str) -> time:
@@ -82,34 +120,36 @@ with st.container(key="card_profile"):
                 state.save(t("Saved"))
                 st.rerun()
 
-# ====================================================== team files (team_data/, via agents_bridge.py)
-report = agents_bridge.status_report()
-with st.expander(t("Team files (team_data)"), icon=":material/folder_shared:", expanded=bool(profile.get("company_id"))):
-    if not report["found"]:
-        st.info(t("No team_data folder found. Create it at the repo root (see team_data/README_LOCAL.md) "
-                  "or set MARKETPILOT_TEAM_DATA."), icon=":material/folder_off:")
-    else:
-        st.caption(f"`{report['path']}`")
-        if project["meta"].get("sample"):
-            st.warning(t("These are SAMPLE test files, not the real team data."), icon=":material/science:")
-        for name, ok in report["files"].items():
-            st.markdown(f":green[:material/check_circle:] `{name}`" if ok
-                        else f":gray[:material/remove_circle_outline:] `{name}` — {t(agents_bridge.NOT_AVAILABLE)}")
-        companies = agents_bridge.list_companies()
+# ====================================================== database connection (agents_bridge.py)
+conn = agents_bridge.connection_status()
+with st.expander(t("Team connections"), icon=":material/hub:", expanded=bool(profile.get("company_id"))):
+    for ok, label in ((bool(conn["team_agents"]), f"{t('Marketing & SEO agents')} · Leen_Marketing_SEO/"),
+                      (bool(conn["posts_csv"]), f"{t('Instagram posts file')} · 05_Marketing/6a_posts_last_6_months.csv"),
+                      (conn["llm"], f"{t('Captions')} · GROQ_API_KEY + GROQ_MODEL (.env)"),
+                      (conn["schema"], "database/schema.sql"), (conn["database"], "SUPABASE_URL + key (.env)"),
+                      (conn["main_agent"], "N8N_MAIN_AGENT_WEBHOOK (.env)")):
+        st.markdown(f":green[:material/check_circle:] `{label}`" if ok
+                    else f":gray[:material/radio_button_unchecked:] `{label}` — {t('not added yet')}")
+    if not conn["database"]:
+        st.info(t(agents_bridge.WAITING_DB), icon=":material/hourglass_empty:")
+    st.caption(t("Link the project with its company_id to use the team's data and agents."))
+    companies = agents_bridge.list_companies()
+    names = {c["company_id"]: agents_bridge.project_from_company(c)["name"] for c in companies}
+    with st.form("link_company", border=False):
+        cur = profile.get("company_id") or ""
         if companies:
-            ids = [""] + [c["company_id"] for c in companies]
-            names = {c["company_id"]: c["name"] for c in companies}
-            cur = profile.get("company_id", "")
-            c1, c2 = st.columns([3, 1.3], vertical_alignment="bottom")
-            chosen_cid = c1.selectbox(t("Linked company (company_id)"), ids, index=ids.index(cur) if cur in ids else 0,
-                                      format_func=lambda c: f"{names[c]} · {c[:8]}…" if c else t("Not linked"))
-            if c2.button(t("Link & refresh"), icon=":material/sync:", width="stretch", key="bridge_sync"):
-                profile["company_id"] = chosen_cid or None
-                project["meta"].pop("team_data_seen", None)  # pull everything in again
-                changes = agents_bridge.sync_project(project)
-                state.save(t("Updated from team_data: {changes}", changes=", ".join(t(c) for c in changes) or "—"),
-                           ":material/sync:")
-                st.rerun()
+            ids = [""] + list(names)
+            cid_in = st.selectbox(t("Linked company (company_id)"), ids, index=ids.index(cur) if cur in ids else 0,
+                                  format_func=lambda c: f"{names[c]} · {c[:8]}…" if c else t("Not linked"))
+        else:
+            cid_in = st.text_input(t("Linked company (company_id)"), value=cur, placeholder="uuid",
+                                   help=t("The company_id from the database. Leave empty for a local demo project."))
+        if st.form_submit_button(t("Link & refresh"), icon=":material/sync:"):
+            profile["company_id"] = cid_in.strip() or None
+            project["meta"].pop("db_seen", None)  # read everything again
+            changes = agents_bridge.sync_project(project)
+            state.save(t("Updated: {changes}", changes=", ".join(t(c) for c in changes) or "—"), ":material/sync:")
+            st.rerun()
 
 # ====================================================== advanced (folded away)
 with st.expander(t("Channel accounts (optional)"), icon=":material/share:"):
@@ -158,36 +198,7 @@ with st.expander(t("Catalog words & categories"), icon=":material/category:"):
                 state.save(t("Catalog settings saved"))
                 st.rerun()
 
-with st.expander(t("Manage projects"), icon=":material/folder_open:"):
-    projects = data_loader.list_projects()
-    for p in projects:
-        c1, c2 = st.columns([4, 1.2], vertical_alignment="center")
-        is_current = p["id"] == project["id"]
-        c1.markdown(f"**{ui.esc(p['name'])}**" + (f"  :blue-badge[{t('Active')}]" if is_current else "")
-                    + f"  \n<span class='mp-meta'>{ui.esc(t(p['business_type']))} · {ui.esc(t(p['city']) or '—')}</span>",
-                    unsafe_allow_html=True)
-        if not is_current and c2.button(t("Open"), key=f"open_{p['id']}", icon=":material/login:", width="stretch"):
-            state.switch_project(p["id"])
-            state.flash(t("Switched to {name}", name=p["name"]), ":material/swap_horiz:")
-            st.rerun()
-
-    st.divider()
-    st.markdown(f"**{t('Create a new project')}**")
-    with st.form("new_project", border=False, clear_on_submit=True):
-        c1, c2, c3 = st.columns([1.4, 1.2, 1])
-        new_name = c1.text_input(t("Name *"), placeholder=t("e.g. Petra Fashion House"))
-        new_type = c2.selectbox(t("Business type"), list(BUSINESS_TEMPLATES), format_func=t)
-        new_city = c3.text_input(t("City"), placeholder=t("e.g. Amman"))
-        if st.form_submit_button(t("Create project"), icon=":material/add:"):
-            if not new_name.strip():
-                st.error(t("Please enter a name."))
-            else:
-                pid = data_loader.create_project(new_name.strip(), new_type, new_city.strip())
-                state.switch_project(pid)
-                state.flash(t("Project “{name}” created", name=new_name.strip()))
-                st.rerun()
-
-    st.divider()
+with st.expander(t("More project tools"), icon=":material/build:"):
     c1, c2, c3 = st.columns(3)
     c1.download_button(t("Export this project (JSON)"), data_loader.export_project(project),
                        file_name=f"{project['id']}.json", mime="application/json", icon=":material/download:", width="stretch")
@@ -216,12 +227,3 @@ with st.expander(t("Manage projects"), icon=":material/folder_open:"):
             st.rerun()
         except (ValueError, UnicodeDecodeError) as err:
             st.error(t("Could not import: {err}", err=err))
-
-    if len(projects) > 1:
-        sure = st.checkbox(t("Yes, delete “{name}” and its JSON file", name=profile["name"]))
-        if st.button(t("Delete this project"), icon=":material/delete:", disabled=not sure):
-            data_loader.delete_project(project["id"])
-            other = next(p for p in projects if p["id"] != project["id"])
-            state.switch_project(other["id"])
-            state.flash(t("Project deleted"), ":material/delete:")
-            st.rerun()

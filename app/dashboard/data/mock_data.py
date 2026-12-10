@@ -25,11 +25,20 @@ from datetime import date, datetime, timedelta
 # Fixed option lists
 # ---------------------------------------------------------------------------
 CHANNELS = [
-    "Instagram", "Facebook", "TikTok", "WhatsApp", "Snapchat",
+    "Instagram", "WhatsApp", "Snapchat",   # Facebook and TikTok are not used by the team
     "Google Business", "Website", "X (Twitter)", "Other",
 ]
 
 AVAILABILITY_OPTIONS = ["In stock", "Low stock", "Out of stock", "Made to order", "Seasonal"]
+
+# Main marketing goal of a project (key -> English label; Arabic in utils/i18n.py)
+MARKETING_GOALS = {
+    "followers": "Follower growth",
+    "reviews": "Increase reviews",
+    "sales": "Boost sales & revenue",
+    "awareness": "Brand awareness",
+}
+FUNDING_MODES = {"organic": "Organic content only", "paid": "Paid ads + content"}
 
 CONTENT_TYPES = ["Post", "Reel", "Story", "Reply", "Review reply", "Ad copy", "Other"]
 CONTENT_STATUSES = ["Pending", "Approved", "Edited", "Rejected"]
@@ -58,21 +67,21 @@ BUSINESS_TEMPLATES: dict[str, dict] = {
         "categories": ["Bedrooms", "Youth rooms", "Kids rooms", "Living rooms", "Dining rooms", "Office", "Other"],
         "attribute_label": "Material",
         "attribute_options": ["MDF", "Solid wood", "Oak", "Metal", "Fabric", "Mixed"],
-        "channels": ["Instagram", "Facebook", "WhatsApp"],
+        "channels": ["Instagram", "WhatsApp", "Google Business"],
     },
     "Restaurant / Café": {
         "item_singular": "Menu item", "item_plural": "Menu items",
         "categories": ["Breakfast", "Main dishes", "Sandwiches", "Desserts", "Hot drinks", "Cold drinks", "Other"],
         "attribute_label": "Size",
         "attribute_options": ["Small", "Medium", "Large", "Single", "Family"],
-        "channels": ["Instagram", "TikTok", "Google Business"],
+        "channels": ["Instagram", "WhatsApp", "Google Business"],
     },
     "Fashion & clothing": {
         "item_singular": "Product", "item_plural": "Products",
         "categories": ["Women", "Men", "Kids", "Shoes", "Accessories", "Other"],
         "attribute_label": "Size range",
         "attribute_options": ["XS–S", "M–L", "XL+", "One size"],
-        "channels": ["Instagram", "TikTok", "Snapchat"],
+        "channels": ["Instagram", "WhatsApp", "Snapchat"],
     },
     "Beauty & salon": {
         "item_singular": "Service", "item_plural": "Services",
@@ -86,7 +95,7 @@ BUSINESS_TEMPLATES: dict[str, dict] = {
         "categories": ["Phones", "Laptops", "Accessories", "Home appliances", "Gaming", "Other"],
         "attribute_label": "Brand",
         "attribute_options": ["Apple", "Samsung", "Xiaomi", "Lenovo", "Other"],
-        "channels": ["Instagram", "Facebook", "Website"],
+        "channels": ["Instagram", "WhatsApp", "Website"],
     },
     "Services / Other": {
         "item_singular": "Item", "item_plural": "Items",
@@ -128,6 +137,10 @@ def build_empty_project(project_id: str, name: str, business_type: str, city: st
             "categories": list(tpl["categories"]),
             "attribute_label": tpl["attribute_label"],
             "attribute_options": list(tpl["attribute_options"]),
+            # marketing strategy (sent to the agents as context): see MARKETING_GOALS / FUNDING_MODES
+            "marketing_goal": "",        # "" = not chosen yet (the agents then use their own defaults)
+            "paid_ads": False,           # True = the plan may rely on paid ads
+            "ads_budget": None,          # rough monthly ads budget (optional, in the project currency)
         },
         "items": [],
         "performance": [],

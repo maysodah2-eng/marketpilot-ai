@@ -23,12 +23,18 @@ current, previous = metrics.split_period(df, days)
 s = metrics.summary(current, previous)
 vs = t("vs previous {n} days", n=days)
 
-if df.empty and "performance" in project["meta"].get("team_missing", []):
-    ui.empty_state(t("Performance numbers: {msg}", msg=t(agents_bridge.NOT_AVAILABLE)) + " (team_data/06_Baseline/performance.csv)")
+if df.empty and project["meta"].get("bridge") == "waiting_db":
+    ui.empty_state(t(agents_bridge.WAITING_DB))
+elif df.empty and "performance" in project["meta"].get("missing", []):
+    ui.empty_state(t("Performance numbers: {msg}", msg=t(agents_bridge.NOT_AVAILABLE)))
 elif df.empty:
     ui.empty_state(t("No performance numbers yet. Add them on the Data input page (or import a CSV)."),
                    page="app_pages/data_input.py", action=t("Add performance numbers"))
 else:
+    no_followers = "followers" in project["meta"].get("missing", [])
+    if project["meta"].get("performance_source") == "posts_csv":
+        st.caption(":material/insights: " + t("Numbers from the team's Instagram posts file, {start} → {end}.",
+                                              start=df["date"].min().date(), end=df["date"].max().date()))
     # ---------------- 4 key numbers ----------------
     ui.kpi_row([
         ui.kpi_tile(t("Total views"), ui.fmt_num(s["views"][0]), s["views"][1], vs, icon_name="visibility", tone="indigo",
@@ -37,6 +43,8 @@ else:
                     tone="rose", help=t("Likes, comments, shares and saves.")),
         ui.kpi_tile(t("Engagement rate"), f"{s['engagement_rate'][0]:.2f}%", s["engagement_rate"][1], vs, icon_name="bolt",
                     tone="orange", help=t("Interactions divided by views. Higher means people react more to your content.")),
+        ui.kpi_tile(t("Followers now"), "—", None, t(agents_bridge.NOT_AVAILABLE), icon_name="groups", tone="teal")
+        if no_followers else
         ui.kpi_tile(t("Followers now"), f"{s['total_followers']:,.0f}", None,
                     f"{t('Net new followers')}: {s['net_followers'][0]:+,.0f}", icon_name="groups", tone="teal"),
     ])
@@ -53,7 +61,10 @@ else:
     with right:
         with st.container(key="card_chart_followers"):
             ui.section(t("Follower movement"), t("New followers vs. unfollows {grain}", grain=grain))
-            charts.show(charts.gain_loss_bars(chart_df, "date", "followers_gained", "followers_lost", xfmt))
+            if no_followers:
+                st.caption(t(agents_bridge.NOT_AVAILABLE))
+            else:
+                charts.show(charts.gain_loss_bars(chart_df, "date", "followers_gained", "followers_lost", xfmt))
 
     # ---------------- extra charts + raw numbers (folded away) ----------------
     with st.expander(t("More charts and numbers"), icon=":material/add_chart:"):
@@ -76,13 +87,11 @@ else:
 with st.container(key="card_agents"):
     ui.section(t("AI agents"), icon_name="smart_toy", tone="indigo")
     for a in project["agents"]:
-        c1, c2, c3 = st.columns([3, 1.4, 1.2], vertical_alignment="center")
-        c1.markdown(f"<div class='mp-agent'>{ui.agent_avatar(a['agent'])}<div class='mp-agent-name'>{ui.esc(t(a['agent']))}</div></div>",
-                    unsafe_allow_html=True)
-        waiting = a.get("last_task") == agents_bridge.WAITING
-        c2.markdown(f"<span class='mp-meta'>{ui.esc(t(a['last_task']) if waiting else ui.fmt_ago(a.get('last_run')))}</span>",
-                    unsafe_allow_html=True)
-        c3.markdown(ui.badge(a["status"]))
-    if project["profile"].get("company_id") and project["meta"].get("customer_messages") is not None:
-        st.caption(":material/lock: " + t("{n} customer messages in team_data (read locally, never uploaded).",
-                                          n=project["meta"]["customer_messages"]))
+        with st.container(key=f"agentrow_{a.get('key') or a['agent'].split()[0].lower()}"):
+            c1, c2, c3 = st.columns([3, 1.6, 1.1], vertical_alignment="center")
+            c1.markdown(f"<div class='mp-agent'>{ui.agent_avatar(a['agent'])}<div><div class='mp-agent-name'>{ui.esc(t(a['agent']))}</div>"
+                        f"<div class='mp-agent-role'>{ui.esc(t(a.get('role', '')))}</div></div></div>", unsafe_allow_html=True)
+            waiting = a.get("last_task") == agents_bridge.WAITING_AGENT
+            c2.markdown(f"<span class='mp-meta'>{ui.esc(t(a['last_task']) if waiting else ui.fmt_ago(a.get('last_run')))}</span>",
+                        unsafe_allow_html=True)
+            c3.markdown(ui.badge(a["status"]))

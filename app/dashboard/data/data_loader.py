@@ -25,6 +25,8 @@ from __future__ import annotations
 
 import json
 import re
+import time
+import uuid
 from pathlib import Path
 
 import pandas as pd
@@ -70,9 +72,18 @@ def _read_json(path: Path, default=None):
 
 def _write_json(path: Path, data) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
+    # each write gets its own temp file, so two browser tabs saving at the same moment never clash
+    tmp = path.with_name(f"{path.stem}.{uuid.uuid4().hex[:8]}.tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
-    tmp.replace(path)  # replace in one step so a crash never leaves half a file
+    for attempt in range(5):
+        try:
+            tmp.replace(path)  # replace in one step so a crash never leaves half a file
+            return
+        except PermissionError:  # Windows: the file is open for a moment in another tab / program
+            if attempt == 4:
+                tmp.unlink(missing_ok=True)
+                raise
+            time.sleep(0.1 * (attempt + 1))
 
 
 def slugify(text: str) -> str:
@@ -105,9 +116,8 @@ def list_projects() -> list[dict]:
     files = [f for f in PROJECTS_DIR.glob("*.json") if not f.name.startswith("_")]
     if not files and USE_MOCK_DATA:
         seed_demo_projects()
-    if create_projects_from_team_data():
-        set_active_project_id(next(iter(
-            [f.stem for f in PROJECTS_DIR.glob("*.json") if (_read_json(f, {}) or {}).get("meta", {}).get("source") == "team_data"]), None))
+    if created := create_projects_from_database():
+        set_active_project_id(created[0])
     files = [f for f in PROJECTS_DIR.glob("*.json") if not f.name.startswith("_")]
     result = []
     for f in files:
@@ -118,6 +128,10 @@ def list_projects() -> list[dict]:
             "name": profile.get("name", f.stem),
             "business_type": profile.get("business_type", ""),
             "city": profile.get("city", ""),
+            "marketing_goal": profile.get("marketing_goal", ""),
+            "paid_ads": bool(profile.get("paid_ads")),
+            "ads_budget": profile.get("ads_budget"),
+            "currency": profile.get("currency", ""),
             "source": data.get("meta", {}).get("source", ""),
             "updated_at": data.get("meta", {}).get("updated_at", ""),
         })
@@ -151,7 +165,7 @@ def load_project(project_id: str) -> dict:
     project["id"] = project_id
     project = ensure_schema(project)
     changed = sync_team_files(project)
-    changed += _agents_bridge().sync_project(project)  # team_data/ (agents_bridge.py), by company_id
+    changed += _agents_bridge().sync_project(project)  # database via agents_bridge.py, by company_id
     if changed:
         save_project(project)
     return project
@@ -162,12 +176,16 @@ def _agents_bridge():
     return agents_bridge
 
 
-def create_projects_from_team_data() -> list[str]:
-    """Make one dashboard project per company in team_data/company_profiles.json (if not there yet)."""
+def create_projects_from_database() -> list[str]:
+    """Make one dashboard project per company in the database's business_profile table (if not there yet).
+    Does nothing while the database is not connected."""
     bridge = _agents_bridge()
+    companies = bridge.list_companies()  # [] while the database is not connected
+    if not companies:
+        return []
     have = {(_read_json(f, {}) or {}).get("profile", {}).get("company_id") for f in PROJECTS_DIR.glob("*.json")}
     created = []
-    for company in bridge.list_companies():
+    for company in companies:
         if company["company_id"] in have:
             continue
         fields = bridge.project_from_company(company)
@@ -176,7 +194,7 @@ def create_projects_from_team_data() -> list[str]:
             pid, n = f"{slugify(fields['name'])}-{n}", n + 1
         project = mock_data.build_empty_project(pid, fields["name"], fields["business_type"], fields["city"], fields["country"])
         project["profile"].update(fields)
-        project["meta"]["source"] = "team_data"
+        project["meta"]["source"] = "database"
         _write_json(_project_path(pid), project)
         created.append(pid)
     return created
@@ -187,12 +205,15 @@ def save_project(project: dict) -> None:
     _write_json(_project_path(project["id"]), project)
 
 
-def create_project(name: str, business_type: str, city: str = "", country: str = "Jordan") -> str:
+def create_project(name: str, business_type: str, city: str = "", country: str = "Jordan",
+                   profile_extra: dict | None = None) -> str:
+    """Make a new project file. `profile_extra` adds profile fields, e.g. the marketing goal and paid-ads choice."""
     existing = {p["id"] for p in list_projects()}
     pid, n = slugify(name), 2
-    while pid in existing:
+    while pid in existing or _project_path(pid).exists():
         pid, n = f"{slugify(name)}-{n}", n + 1
     project = mock_data.build_empty_project(pid, name, business_type, city, country)
+    project["profile"].update(profile_extra or {})
     _write_json(_project_path(pid), project)
     return pid
 

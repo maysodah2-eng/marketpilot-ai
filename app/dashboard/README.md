@@ -61,33 +61,26 @@ Every save shows a short confirmation message and is written to `data/projects/<
 
 ## Team data and agents (`agents_bridge.py`)
 
-The dashboard reads the team's files from `team_data/` at the repo root (git-ignored, never uploaded).
-See `team_data/README_LOCAL.md` for where each file goes. Everything follows `docs/contracts.md`
-and is filtered by `company_id`.
+`agents_bridge.py` is the only file that talks to the team's system. Everything it returns follows
+`docs/contracts.md` v1.1 (request §1, response §2) and is filtered by `company_id`.
+Link a project in **Project setup → Team connections** (enter its `company_id`).
 
-| Page | What comes from `team_data/` |
-|---|---|
-| 1. Project setup | **Team files** box: which files exist, link the project to a `company_id`, refresh |
-| 2. Data input | Products (`02_Products/products.csv`), daily numbers (`06_Baseline/performance.csv`), owner answers |
-| 3. Dashboard | Agent status from real outputs. If an agent is not linked: "Waiting for the agent function to be linked" |
-| 4. Content approval | Agent outputs (`agent_outputs/<company_id>/*.json`) become cards. Decisions are written to `owner_decisions/<company_id>.json` for the Main Agent. **Ask an agent** sends a contract request |
+| Source in the repo | Used for | Status today |
+|---|---|---|
+| `Leen_Marketing_SEO/` (Marketing + SEO agents) | **Ask an agent** on Content approval: weekly plan, captions, keyword research, presence check, competitors | Connected (called in-process; or set `MARKETPILOT_AGENTS_URL` to its Flask server) |
+| `Leen_Marketing_SEO/data/.../05_Marketing/6a_posts_last_6_months.csv` | Dashboard numbers (views by type, interactions) | Connected. Followers are not in this file, so they show "Not available" |
+| `GROQ_API_KEY` + `GROQ_MODEL` in `.env` | Captions (`write_captions`) | Needed for captions; without them the app shows `LLM_NOT_CONFIGURED` |
+| Supabase (`database/`, `SUPABASE_URL` + key) | Products, escalations, agent logs | Waiting for `database/schema.sql` and the keys |
+| `N8N_MAIN_AGENT_WEBHOOK` | Main Agent, Customer Service, owner decisions | Waiting |
 
-A missing file shows "Not available in the current files" instead of invented numbers.
+The Marketing/SEO package speaks its own draft contract v0.1 (`agent, task, params` -> `status ok|needs_human|error, result`).
+The bridge converts it: `ok` -> `success`, `needs_human` -> `escalated`, `error` -> `error` with the reason,
+plan items -> `data.posts`, keywords -> `data.keywords`. v0.1 has no `confidence`, so it is `null`.
+The app never uses `MARKETPILOT_LLM=mock`, so no fake captions are shown.
 
-**For teammates: linking an agent**
-
-```python
-import agents_bridge
-
-def my_agent(request: dict) -> dict:      # contract input (§1) -> contract output (§2)
-    ...
-
-agents_bridge.register_agent("marketing", my_agent)   # main | customer_service | marketing | seo
-```
-
-Or put `N8N_MAIN_AGENT_WEBHOOK` in `.env`, and requests go to the Main Agent webhook.
-Ready-made calls: `ask_main_agent()`, `run_marketing()`, `run_customer_service()`, `run_seo()`,
-`validate_response()` (checks a reply against the contract).
+For teammates: `agents_bridge.register_agent("customer_service", my_fn)` links any agent function
+(contract input -> contract output). Ready-made calls: `call_team_task()`, `run_marketing()`, `run_seo()`,
+`run_customer_service()`, `ask_main_agent()`, `validate_response()`.
 
 ## Connecting teammates' data (simple drop-folder)
 

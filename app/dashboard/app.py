@@ -9,7 +9,7 @@ from pathlib import Path
 import streamlit as st
 
 from data import data_loader
-from utils import i18n, state, ui
+from utils import i18n, project_dialogs, state, ui
 from utils.i18n import t
 
 # Paths are relative to this file, so the app runs from any folder (e.g. app/dashboard/ in the team repo)
@@ -52,6 +52,8 @@ with st.sidebar:
     current = state.project()["id"]
     chosen = st.selectbox(t("Active project"), ids, index=ids.index(current) if current in ids else 0,
                           format_func=lambda pid: names.get(pid, pid))
+    if st.button(t("New project"), icon=":material/add:", width="stretch", key="sidebar_new_project"):
+        project_dialogs.open_create_dialog()
     if chosen != current:
         state.switch_project(chosen)
         state.flash(t("Switched to {name}", name=names[chosen]), ":material/swap_horiz:")
