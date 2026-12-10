@@ -1,25 +1,29 @@
-# App-wide look & feel. Change these to re-brand the app.
-# Palette: indigo primary + deep-indigo ink (from the ui-ux-pro-max skill, contrast-checked)
+# App-wide look & feel ("MarketPilot Blue" — Modern AI SaaS / analytics).
+# Picked with the ui-ux-pro-max skill (Swiss / minimal style, blue data + amber highlights).
+# Every text color below passes WCAG AA (>= 4.5:1) on white and on the page background.
 [theme]
 base = "light"
-primaryColor = "#4F46E5"
-backgroundColor = "#F6F6FB"
-secondaryBackgroundColor = "#EEF0FB"
-textColor = "#1E1B4B"
-borderColor = "#E4E6F2"
+primaryColor = "#1D4ED8"             # blue-700  (6.7:1 on white)
+backgroundColor = "#F8FAFC"          # slate-50  page
+secondaryBackgroundColor = "#F1F5F9" # slate-100 inputs, tab rail
+textColor = "#0F172A"                # slate-900 (17:1)
+borderColor = "#E2E8F0"              # slate-200
 showWidgetBorder = true
-baseRadius = "0.75rem"
-buttonRadius = "0.75rem"
-linkColor = "#4F46E5"
-# Almarai: a clean modern font that supports Arabic and English
-font = "Almarai:https://fonts.googleapis.com/css2?family=Almarai:wght@300;400;700;800&display=swap"
-headingFont = "Almarai:https://fonts.googleapis.com/css2?family=Almarai:wght@300;400;700;800&display=swap"
-headingFontWeights = [800, 800, 700, 700, 700, 700]
+baseRadius = "0.625rem"
+buttonRadius = "0.625rem"
+linkColor = "#1D4ED8"
+codeBackgroundColor = "#F1F5F9"
+# IBM Plex Sans Arabic: one family for Arabic AND English, clean product feel
+font = "IBM Plex Sans Arabic:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap"
+headingFont = "IBM Plex Sans Arabic:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap"
+headingFontWeights = [700, 700, 600, 600, 600, 600]
+baseFontSize = 15
+chartCategoricalColors = ["#2563EB", "#D97706", "#0D9488", "#E11D48"]
 
-# Light sidebar
 [theme.sidebar]
 backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F3F4FB"
+secondaryBackgroundColor = "#F1F5F9"
+borderColor = "#E2E8F0"
 
 [client]
 toolbarMode = "minimal"

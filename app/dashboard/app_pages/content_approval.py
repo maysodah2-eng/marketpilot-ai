@@ -8,7 +8,7 @@ import streamlit as st
 import agents_bridge
 from data import data_loader
 from data.mock_data import CONTENT_STATUSES, CONTENT_TYPES, DEFAULT_AGENTS, now_iso
-from utils import state, ui
+from utils import results, state, ui
 from utils.i18n import t
 
 project = state.project()
@@ -74,7 +74,7 @@ if not shown:
 # ---------------- One clear card per suggestion ----------------
 for item in shown:
     iid = item["id"]
-    with st.container(key=f"card_content_{iid}"):
+    with st.container(key=f"card_content_{str(item['status']).lower()}_{iid}"):  # status -> colored stripe (ui.py)
         h1, h2 = st.columns([4, 1.3], vertical_alignment="center")
         h1.markdown(f"{ui.chips([item['type']])}{ui.chips([item['channel']], gray=True)}"
                     f"<span class='mp-meta'>{ui.esc(t(item['agent']))} · {ui.fmt_ago(item.get('created_at'))}</span>",
@@ -209,7 +209,4 @@ with st.expander(t("Ask an agent"), icon=":material/smart_toy:"):
             else:
                 st.success(f"{t(agents_bridge.AGENT_LABELS.get(resp['agent'], resp['agent']))}: {resp.get('reply', '')}",
                            icon=":material/task_alt:")
-                for w in (resp.get("data") or {}).get("warnings", []):
-                    st.caption(f":material/info: {w}")
-                with st.expander(t("Full result (JSON)"), icon=":material/data_object:"):
-                    st.json((resp.get("data") or {}).get("result", resp), expanded=1)
+                results.render(resp)

@@ -87,10 +87,11 @@ else:
 with st.container(key="card_agents"):
     ui.section(t("AI agents"), icon_name="smart_toy", tone="indigo")
     for a in project["agents"]:
-        c1, c2, c3 = st.columns([3, 1.4, 1.2], vertical_alignment="center")
-        c1.markdown(f"<div class='mp-agent'>{ui.agent_avatar(a['agent'])}<div class='mp-agent-name'>{ui.esc(t(a['agent']))}</div></div>",
-                    unsafe_allow_html=True)
-        waiting = a.get("last_task") == agents_bridge.WAITING_AGENT
-        c2.markdown(f"<span class='mp-meta'>{ui.esc(t(a['last_task']) if waiting else ui.fmt_ago(a.get('last_run')))}</span>",
-                    unsafe_allow_html=True)
-        c3.markdown(ui.badge(a["status"]))
+        with st.container(key=f"agentrow_{a.get('key') or a['agent'].split()[0].lower()}"):
+            c1, c2, c3 = st.columns([3, 1.6, 1.1], vertical_alignment="center")
+            c1.markdown(f"<div class='mp-agent'>{ui.agent_avatar(a['agent'])}<div><div class='mp-agent-name'>{ui.esc(t(a['agent']))}</div>"
+                        f"<div class='mp-agent-role'>{ui.esc(t(a.get('role', '')))}</div></div></div>", unsafe_allow_html=True)
+            waiting = a.get("last_task") == agents_bridge.WAITING_AGENT
+            c2.markdown(f"<span class='mp-meta'>{ui.esc(t(a['last_task']) if waiting else ui.fmt_ago(a.get('last_run')))}</span>",
+                        unsafe_allow_html=True)
+            c3.markdown(ui.badge(a["status"]))

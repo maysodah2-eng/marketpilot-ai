@@ -14,7 +14,7 @@ import streamlit as st
 from utils.i18n import t
 from utils.ui import GRID, INDIGO, INK, INK_2, ORANGE, ROSE, TEAL
 
-FONT = "Almarai, 'Segoe UI', sans-serif"
+FONT = "'IBM Plex Sans Arabic', 'Segoe UI', sans-serif"
 
 
 def _style(chart: alt.Chart, height: int = 260) -> alt.Chart:
@@ -48,7 +48,7 @@ def line_chart(df: pd.DataFrame, x: str, y: str, y_title: str, color: str = INDI
     line = base.mark_line(color=color, strokeWidth=2.5, interpolate="monotone")
     # invisible points catch the mouse; the nearest one is shown with a guide line + tooltip
     catcher = base.mark_point(size=400, opacity=0).add_params(hover)
-    rule = base.mark_rule(color="#C7CBE0", strokeDash=[4, 4]).encode(
+    rule = base.mark_rule(color="#CBD5E1", strokeDash=[4, 4]).encode(
         tooltip=[alt.Tooltip(f"{x}:T", title=t("Date"), format="%a %d %b %Y"), alt.Tooltip(f"{y}:Q", title=y_title, format=",")],
     ).transform_filter(hover)
     dot = base.mark_point(color=color, filled=True, size=90, stroke="white", strokeWidth=2.5, opacity=1).transform_filter(hover)
@@ -86,7 +86,7 @@ def gain_loss_bars(df: pd.DataFrame, x: str, gain: str, loss: str, x_format: str
         tooltip=[alt.Tooltip(f"{x}:T", title=t("Date"), format="%d %b %Y"), alt.Tooltip("series:N", title=" "),
                  alt.Tooltip("value:Q", title=t("Followers"), format="+,")],
     )
-    zero = alt.Chart(pd.DataFrame({"y": [0]})).mark_rule(color="#C7CBE0").encode(y="y:Q")
+    zero = alt.Chart(pd.DataFrame({"y": [0]})).mark_rule(color="#CBD5E1").encode(y="y:Q")
     return alt.layer(bars, zero)
 
 
