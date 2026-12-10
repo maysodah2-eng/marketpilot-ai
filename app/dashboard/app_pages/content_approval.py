@@ -8,7 +8,7 @@ import streamlit as st
 import agents_bridge
 from data import data_loader
 from data.mock_data import CONTENT_STATUSES, CONTENT_TYPES, DEFAULT_AGENTS, now_iso
-from utils import results, state, ui
+from utils import project_dialogs, results, state, ui
 from utils.i18n import t
 
 project = state.project()
@@ -180,6 +180,8 @@ with st.expander(t("Ask an agent"), icon=":material/smart_toy:"):
     if not cid:
         st.info(t("Link this project to a company in Project setup → Team connections first."), icon=":material/link_off:")
     else:
+        st.markdown(f"<div class='mp-meta'>{ui.esc(t('Plans and captions follow this strategy:'))}</div>"
+                    f"{project_dialogs.strategy_chips(project['profile'])}", unsafe_allow_html=True)
         with st.form("ask_agent", border=False):
             choice = st.selectbox(t("What do you need?"), CHOICES, key="ask_agent_key", format_func=choice_label)
             c1, c2 = st.columns([1, 2.5])
@@ -189,7 +191,9 @@ with st.expander(t("Ask an agent"), icon=":material/smart_toy:"):
             if st.form_submit_button(t("Send"), icon=":material/send:"):
                 if choice in agents_bridge.TEAM_TASKS:
                     params = {"posts_per_week": int(per_week)} if choice in ("plan_content", "write_captions") else {}
-                    resp = agents_bridge.call_team_task(cid, choice, params)
+                    # the project's marketing goal + paid ads / organic go to the agents as context
+                    resp = agents_bridge.call_team_task(cid, choice, params,
+                                                        agents_bridge.strategy_context(project["profile"]))
                 elif message.strip():
                     resp = agents_bridge.AGENT_FUNCTIONS[choice](cid, message.strip())
                 else:

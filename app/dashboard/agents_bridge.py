@@ -15,6 +15,9 @@ A clean interface over the official sources defined in the repo:
   * Real data in the repo: Leen_Marketing_SEO/data/.../05_Marketing/6a_posts_last_6_months.csv
               (Instagram posts) -> dashboard numbers. Override with MARKETPILOT_POSTS_CSV.
   * Format:   request / response JSON exactly as docs/contracts.md §1-§2.
+  * Strategy: the project's marketing goal + paid ads / organic choice (set on Project setup) are sent to the
+              agents in `context` (strategy_context()). Contract §5: business facts come from the business
+              profile, never hard-coded in an agent.
 
 Nothing here creates data files. If the database or an agent is not connected yet,
 every function returns None / an empty list / a contract "error" response, and the
@@ -30,6 +33,7 @@ import hashlib
 import json
 import os
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -37,6 +41,7 @@ import urllib.request
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from contextlib import contextmanager
 from typing import Callable
 
 # ---------------------------------------------------------------------------
@@ -262,7 +267,9 @@ def _team_dispatch(v01_request: dict) -> dict:
     api = _team_api()
     if api is None:
         raise RuntimeError(WAITING_AGENT)
-    return api.dispatch(v01_request)
+    import marketpilot.agents.marketing_agent  # noqa: F401,PLC0415 — loaded so _owner_strategy can reach it
+    with _owner_strategy(v01_request.get("context") or {}):
+        return api.dispatch(v01_request)
 
 
 def _team_to_contract(request: dict, agent: str, task: str, resp: dict) -> dict:
@@ -293,6 +300,63 @@ def _team_to_contract(request: dict, agent: str, task: str, resp: dict) -> dict:
             "escalation_reason": (warnings[-1] if warnings else "Needs a human") if needs_human else None,
             "confidence": None,  # not reported by contract v0.1
             "data": data, "sources": (resp.get("meta") or {}).get("tools_used", [])}
+
+
+# ---------------------------------------------------------------------------
+# Marketing strategy of a project -> agent context
+# ---------------------------------------------------------------------------
+# The goal words the team's caption writer understands ("sales", "followers"); others are given in Arabic.
+_GOAL_FOR_AGENTS = {"followers": "followers", "sales": "sales",
+                    "reviews": "زيادة التقييمات والمراجعات", "awareness": "بناء الوعي بالعلامة التجارية"}
+
+
+def strategy_context(profile: dict) -> dict:
+    """The project's marketing strategy as agent context ({} if no goal was chosen: the agents keep their defaults).
+
+    {"marketing_goal": "reviews", "owner_goals": [...], "paid_ads": True, "ads_budget_monthly": 300, "currency": "JOD"}
+    """
+    goal = (profile or {}).get("marketing_goal") or ""
+    if not goal:
+        return {}
+    paid = bool(profile.get("paid_ads"))
+    budget = profile.get("ads_budget")
+    funding = (f"الخطة تعتمد على إعلانات ممولة (ميزانية شهرية تقريبية {float(budget):,.0f} {profile.get('currency', '')})"
+               if paid and budget else "الخطة تعتمد على إعلانات ممولة" if paid else "محتوى عضوي فقط بدون إعلانات ممولة")
+    return {"marketing_goal": goal, "owner_goals": [_GOAL_FOR_AGENTS.get(goal, goal), funding],
+            "paid_ads": paid, "ads_budget_monthly": float(budget) if paid and budget else None,
+            "currency": profile.get("currency", "")}
+
+
+_STRATEGY_LOCK = threading.Lock()
+
+
+@contextmanager
+def _owner_strategy(context: dict):
+    """Run the in-process team package with this project's goals / paid-ads choice.
+
+    The package (Leen_Marketing_SEO, contract v0.1) still keeps them as fixed values in tools/facts.py
+    (OWNER_GOALS, USES_PAID_ADS) and does not read them from `context` yet, so they are set for the length of
+    one call and put back right after (their files are never changed). When the package reads
+    context["owner_goals"] / context["paid_ads"] itself, this does nothing harmful and can be removed."""
+    if not context.get("owner_goals"):
+        yield
+        return
+    mods = [sys.modules.get(m) for m in ("marketpilot.tools.facts", "marketpilot.tools.planner",
+                                         "marketpilot.agents.marketing_agent")]
+    with _STRATEGY_LOCK:
+        saved = []
+        for mod in mods:
+            if mod is None:
+                continue
+            for attr, value in (("OWNER_GOALS", list(context["owner_goals"])), ("USES_PAID_ADS", bool(context.get("paid_ads")))):
+                if hasattr(mod, attr):
+                    saved.append((mod, attr, getattr(mod, attr)))
+                    setattr(mod, attr, value)
+        try:
+            yield
+        finally:
+            for mod, attr, value in saved:
+                setattr(mod, attr, value)
 
 
 def call_team_task(company_id: str, task: str, params: dict | None = None, context: dict | None = None,

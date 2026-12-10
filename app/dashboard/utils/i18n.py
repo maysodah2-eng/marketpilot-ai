@@ -38,7 +38,10 @@ def is_rtl() -> bool:
 
 def set_lang(code: str) -> None:
     st.session_state.lang = code
-    data_loader.set_setting("language", code)
+    try:
+        data_loader.set_setting("language", code)  # remember it for next time
+    except OSError:  # saving the choice failed: still switch the language now, never break the page
+        pass
 
 
 def t(text, **values) -> str:
@@ -397,6 +400,54 @@ AR: dict[str, str] = {
     "Plan content, follow your results and approve what the agents suggest — all in one place.":
         "خطّط للمحتوى، تابع نتائجك، ووافق على اقتراحات الوكلاء، كل ذلك من مكان واحد.",
     "Clear dashboards": "لوحات واضحة",
+    "Create a free account": "أنشئ حسابك مجاناً",
+    "AI agents working for you": "وكلاء ذكاء اصطناعي يعملون لأجلك",
+    "Works with your channels": "يعمل مع قنواتك",
+    "Posts, Reels and Stories": "منشورات وريلز وستوري",
+    "Fast replies to customers": "ردود سريعة على الزبائن",
+    "Reviews and local search": "التقييمات والبحث المحلي",
+    "SEO and online visibility": "الظهور في محركات البحث",
+    "Goal not set": "لم يُحدَّد الهدف",
+    "month": "شهر",
+    "Paid ads": "إعلانات ممولة",
+    "Organic only": "محتوى عضوي فقط",
+    "Main marketing goal": "الهدف التسويقي الأساسي",
+    "The agents shape the weekly plan and the captions around this goal.": "يبني الوكلاء الخطة الأسبوعية والكابشنات حول هذا الهدف.",
+    "Will the plan use paid ads?": "هل تعتمد الخطة على إعلانات ممولة؟",
+    "Rough monthly ads budget ({cur}) — optional": "ميزانية الإعلانات الشهرية التقريبية ({cur}) — اختياري",
+    "Leave 0 if you do not know yet.": "اتركها 0 إذا لم تحددها بعد.",
+    "Three quick steps: who you are, what you want, and how you will reach people.": "ثلاث خطوات سريعة: من أنت، ماذا تريد، وكيف ستصل إلى الناس.",
+    "The business": "النشاط التجاري",
+    "Project name *": "اسم المشروع *",
+    "Business sector": "قطاع العمل",
+    "The goal": "الهدف",
+    "Funding": "التمويل",
+    "Delete this project?": "حذف هذا المشروع؟",
+    "“{name}” and all its saved data (products, numbers, notes, content) will be deleted. This cannot be undone.": "سيتم حذف «{name}» وكل بياناته المحفوظة (المنتجات، الأرقام، الملاحظات، المحتوى). لا يمكن التراجع عن ذلك.",
+    "Yes, delete": "نعم، احذف",
+    "Project “{name}” deleted": "تم حذف المشروع «{name}»",
+    "Marketing strategy": "الاستراتيجية التسويقية",
+    "The agents use this when they build the weekly plan and write captions.": "يستخدمها الوكلاء عند بناء الخطة الأسبوعية وكتابة الكابشنات.",
+    "Save strategy": "حفظ الاستراتيجية",
+    "Strategy saved — the agents will use it from now on": "تم حفظ الاستراتيجية — سيعتمد عليها الوكلاء من الآن",
+    "More project tools": "أدوات إضافية للمشروع",
+    "New project": "مشروع جديد",
+    "Plans and captions follow this strategy:": "الخطط والكابشنات تتبع هذه الاستراتيجية:",
+    "Planned for": "الخطة مبنية على",
+    "Follower growth": "زيادة عدد المتابعين",
+    "Increase reviews": "زيادة التقييمات والمراجعات",
+    "Boost sales & revenue": "زيادة المبيعات والأرباح",
+    "Brand awareness": "بناء الوعي بالعلامة التجارية",
+    "Organic content only": "محتوى عضوي فقط (بدون تمويل)",
+    "Paid ads + content": "إعلانات ممولة + محتوى",
+    "followers": "زيادة المتابعين",
+    "sales": "زيادة المبيعات",
+    "fast_replies": "رد أسرع",
+    "My first project": "مشروعي الأول",
+    "Going global": "نحو العالمية",
+    "WhatsApp": "واتساب",
+    "Facebook": "فيسبوك",
+    "TikTok": "تيك توك",
     "Smart AI suggestions": "اقتراحات ذكية",
     "Arabic & English": "عربي وإنجليزي",
     "Suggestions": "اقتراحات",

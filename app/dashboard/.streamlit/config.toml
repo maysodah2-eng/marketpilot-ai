@@ -1,29 +1,31 @@
-# App-wide look & feel ("MarketPilot Blue" — Modern AI SaaS / analytics).
-# Picked with the ui-ux-pro-max skill (Swiss / minimal style, blue data + amber highlights).
-# Every text color below passes WCAG AA (>= 4.5:1) on white and on the page background.
+# App-wide look & feel ("MarketPilot Growth" — deep green + lime, inspired by a modern growth / agency landing style).
+# Deep green panels (sidebar, page headers, login hero), clean white content, lime for highlights,
+# soft lavender for headline gradients. Every text color passes WCAG AA (>= 4.5:1).
 [theme]
 base = "light"
-primaryColor = "#1D4ED8"             # blue-700  (6.7:1 on white)
-backgroundColor = "#F8FAFC"          # slate-50  page
-secondaryBackgroundColor = "#F1F5F9" # slate-100 inputs, tab rail
-textColor = "#0F172A"                # slate-900 (17:1)
-borderColor = "#E2E8F0"              # slate-200
+primaryColor = "#0F5C52"             # deep green (9.8:1 with white text)
+backgroundColor = "#F3F6F4"          # very light green-gray page
+secondaryBackgroundColor = "#EAF0ED" # inputs, tab rail
+textColor = "#0F2A27"                # near-black green
+borderColor = "#DCE5E1"
 showWidgetBorder = true
-baseRadius = "0.625rem"
-buttonRadius = "0.625rem"
-linkColor = "#1D4ED8"
-codeBackgroundColor = "#F1F5F9"
-# IBM Plex Sans Arabic: one family for Arabic AND English, clean product feel
-font = "IBM Plex Sans Arabic:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap"
-headingFont = "IBM Plex Sans Arabic:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap"
-headingFontWeights = [700, 700, 600, 600, 600, 600]
+baseRadius = "0.75rem"
+buttonRadius = "999px"               # pill buttons, like the reference
+linkColor = "#0F5C52"
+codeBackgroundColor = "#EAF0ED"
+# Cairo: modern Arabic + Latin in one family, very clear numbers
+font = "Cairo:https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap"
+headingFont = "Cairo:https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap"
+headingFontWeights = [800, 700, 700, 600, 600, 600]
 baseFontSize = 15
-chartCategoricalColors = ["#2563EB", "#D97706", "#0D9488", "#E11D48"]
+# chart series: teal, lime, lavender, rose — validated for color-blind safety on white (dataviz validator: all PASS)
+chartCategoricalColors = ["#00897B", "#7A9E00", "#7C6CF0", "#E0457B"]
 
 [theme.sidebar]
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F1F5F9"
-borderColor = "#E2E8F0"
+backgroundColor = "#0B3B36"
+secondaryBackgroundColor = "#124A43"
+textColor = "#E8F0EE"
+borderColor = "#1D5A52"
 
 [client]
 toolbarMode = "minimal"

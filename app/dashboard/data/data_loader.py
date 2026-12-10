@@ -25,6 +25,8 @@ from __future__ import annotations
 
 import json
 import re
+import time
+import uuid
 from pathlib import Path
 
 import pandas as pd
@@ -70,9 +72,18 @@ def _read_json(path: Path, default=None):
 
 def _write_json(path: Path, data) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
+    # each write gets its own temp file, so two browser tabs saving at the same moment never clash
+    tmp = path.with_name(f"{path.stem}.{uuid.uuid4().hex[:8]}.tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
-    tmp.replace(path)  # replace in one step so a crash never leaves half a file
+    for attempt in range(5):
+        try:
+            tmp.replace(path)  # replace in one step so a crash never leaves half a file
+            return
+        except PermissionError:  # Windows: the file is open for a moment in another tab / program
+            if attempt == 4:
+                tmp.unlink(missing_ok=True)
+                raise
+            time.sleep(0.1 * (attempt + 1))
 
 
 def slugify(text: str) -> str:
@@ -117,6 +128,10 @@ def list_projects() -> list[dict]:
             "name": profile.get("name", f.stem),
             "business_type": profile.get("business_type", ""),
             "city": profile.get("city", ""),
+            "marketing_goal": profile.get("marketing_goal", ""),
+            "paid_ads": bool(profile.get("paid_ads")),
+            "ads_budget": profile.get("ads_budget"),
+            "currency": profile.get("currency", ""),
             "source": data.get("meta", {}).get("source", ""),
             "updated_at": data.get("meta", {}).get("updated_at", ""),
         })
@@ -190,12 +205,15 @@ def save_project(project: dict) -> None:
     _write_json(_project_path(project["id"]), project)
 
 
-def create_project(name: str, business_type: str, city: str = "", country: str = "Jordan") -> str:
+def create_project(name: str, business_type: str, city: str = "", country: str = "Jordan",
+                   profile_extra: dict | None = None) -> str:
+    """Make a new project file. `profile_extra` adds profile fields, e.g. the marketing goal and paid-ads choice."""
     existing = {p["id"] for p in list_projects()}
     pid, n = slugify(name), 2
-    while pid in existing:
+    while pid in existing or _project_path(pid).exists():
         pid, n = f"{slugify(name)}-{n}", n + 1
     project = mock_data.build_empty_project(pid, name, business_type, city, country)
+    project["profile"].update(profile_extra or {})
     _write_json(_project_path(pid), project)
     return pid
 

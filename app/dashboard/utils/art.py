@@ -6,8 +6,8 @@ Illustrations (drawn as SVG code, so they are sharp at any size and need no imag
 * empty_art()       friendly picture for empty screens
 """
 
-INDIGO, INDIGO_2, INDIGO_SOFT = "#1D4ED8", "#60A5FA", "#DBEAFE"
-ORANGE, TEAL, ROSE, INK = "#D97706", "#0D9488", "#E11D48", "#0F172A"
+INDIGO, INDIGO_2, INDIGO_SOFT = "#0F5C52", "#00897B", "#E2F0EB"
+ORANGE, TEAL, ROSE, INK = "#7A9E00", "#00897B", "#E0457B", "#0F172A"
 
 
 def _flat(svg: str) -> str:
@@ -85,7 +85,7 @@ _HEADER = {
   <path d="M68 52 Q 81 64 94 52 M120 52 Q 133 64 146 52" fill="none" stroke="#FCD34D" stroke-width="3"/>
   <rect x="62" y="70" width="34" height="42" rx="5" fill="#fff" fill-opacity=".55"/>
   <rect x="108" y="70" width="36" height="24" rx="5" fill="#fff" fill-opacity=".35"/>
-  <circle cx="90" cy="92" r="2.5" fill="#1D4ED8"/>""",
+  <circle cx="90" cy="92" r="2.5" fill="#0F5C52"/>""",
     # data input: spreadsheet with a plus badge
     "data": """
   <rect x="30" y="20" width="130" height="90" rx="14" fill="#fff" fill-opacity=".16" stroke="#fff" stroke-opacity=".4"/>
@@ -111,7 +111,7 @@ _HEADER = {
   <rect x="54" y="62" width="16" height="44" rx="4" fill="#fff" fill-opacity=".5"/>
   <rect x="78" y="70" width="16" height="36" rx="4" fill="#fff" fill-opacity=".4"/>
   <rect x="102" y="48" width="16" height="58" rx="4" fill="#fff" fill-opacity=".6"/>
-  <g transform="translate(130 18) rotate(-14)"><path d="M0 18 L46 0 L32 40 L22 26Z" fill="#fff"/><path d="M22 26 L46 0 L16 21Z" fill="#BFDBFE"/></g>""",
+  <g transform="translate(130 18) rotate(-14)"><path d="M0 18 L46 0 L32 40 L22 26Z" fill="#fff"/><path d="M22 26 L46 0 L16 21Z" fill="#C6F36B"/></g>""",
 }
 
 
@@ -125,18 +125,48 @@ def empty_art() -> str:
     """An open box with a sparkle: 'nothing here yet'."""
     return _flat(f"""
 <svg viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="width:120px;height:auto;direction:ltr">
-  <ellipse cx="80" cy="100" rx="52" ry="7" fill="{INDIGO_SOFT}" opacity=".7"/>
-  <path d="M38 50 L80 36 L122 50 L80 64Z" fill="#BFDBFE"/>
+  <ellipse cx="80" cy="100" rx="52" ry="7" fill="{INDIGO}" opacity=".25"/>
+  <path d="M38 50 L80 36 L122 50 L80 64Z" fill="#C6F36B"/>
   <path d="M38 50 V86 L80 100 V64Z" fill="{INDIGO_2}"/>
   <path d="M122 50 V86 L80 100 V64Z" fill="{INDIGO}"/>
-  <path d="M38 50 L24 38 L66 24 L80 36Z" fill="#93C5FD"/>
-  <path d="M122 50 L136 38 L94 24 L80 36Z" fill="#93C5FD"/>
+  <path d="M38 50 L24 38 L66 24 L80 36Z" fill="#B5E852"/>
+  <path d="M122 50 L136 38 L94 24 L80 36Z" fill="#B5E852"/>
   {_sparkle(80, 14, 7, ORANGE, 1)}{_sparkle(130, 18, 4, INDIGO_2, 1)}{_sparkle(32, 20, 4, INDIGO_2, 1)}
 </svg>""")
 
 
-LOGO_MARK = _flat(f"""<svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
-  <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2563EB"/><stop offset="1" stop-color="#0EA5E9"/></linearGradient></defs>
-  <rect width="40" height="40" rx="12" fill="url(#lg)"/>
-  <path d="M9 21 L31 11 L24 31 L19 24Z" fill="#fff"/><path d="M19 24 L31 11 L15 20Z" fill="#BFDBFE"/>
+LOGO_MARK = _flat("""<svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+  <rect width="40" height="40" rx="12" fill="#C6F36B"/>
+  <path d="M8 27 L15 18 L21 23 L31 12" fill="none" stroke="#0B3B36" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M24 12 H31 V19" fill="none" stroke="#0B3B36" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>""")
+
+# the rising "growth" line (lime -> lavender) used on the login hero and the page headers.
+# The path passes exactly through every point in _GROWTH_STOPS (they are the joints of the curve), so anything
+# placed on those points sits ON the line. Points are in the 520 x 300 drawing; GROWTH_POINTS gives them as % of it.
+_W, _H = 520, 300
+_GROWTH_STOPS = [(120, 150), (270, 80), (392, 26), (450, 172)]   # where the 4 agents sit
+GROWTH_END = (500, 52)                                           # the globe: "next stop, the world"
+_GROWTH_PATH = ("M10 290 C 60 200, 90 140, 120 150 S 160 232, 192 205 S 240 72, 270 80 S 302 165, 325 152 "
+                "S 362 22, 392 26 S 425 192, 450 172 S 482 95, 500 52")
+GROWTH_POINTS = [(round(x / _W * 100, 2), round(y / _H * 100, 2)) for x, y in _GROWTH_STOPS]
+GROWTH_END_PCT = (round(GROWTH_END[0] / _W * 100, 2), round(GROWTH_END[1] / _H * 100, 2))
+
+
+def growth_line(compact: bool = False) -> str:
+    """A wavy line that climbs from bottom-left to top-right (time always runs left -> right).
+    The full version leaves the end free for a globe badge (placed in HTML); the compact one ends in a lime dot."""
+    width = 7 if compact else 6
+    glow = "" if compact else f"<path class='mp-draw' pathLength='1' d='{_GROWTH_PATH}' fill='none' stroke='#C6F36B' stroke-opacity='.18' stroke-width='18' stroke-linecap='round'/>"
+    ex, ey = GROWTH_END
+    end = (f"<circle cx='{ex}' cy='{ey}' r='16' fill='#C6F36B' fill-opacity='.25'/><circle cx='{ex}' cy='{ey}' r='9' fill='#C6F36B'/>"
+           if compact else "")
+    return _flat(f"""
+<svg viewBox="0 0 {_W} {_H}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"
+     preserveAspectRatio="{'xMaxYMax meet' if compact else 'none'}" style="width:100%;height:100%;direction:ltr;overflow:visible">
+  <defs><linearGradient id="gl{int(compact)}" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#C6F36B"/><stop offset=".55" stop-color="#C6F36B"/><stop offset="1" stop-color="#D9D3FF"/></linearGradient></defs>
+  {glow}
+  <path class="mp-draw" pathLength="1" d="{_GROWTH_PATH}" fill="none" stroke="url(#gl{int(compact)})" stroke-width="{width}" stroke-linecap="round" stroke-linejoin="round"/>
+  {end}
 </svg>""")

@@ -12,6 +12,7 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
+import agents_bridge
 from utils import ui
 from utils.i18n import t
 
@@ -70,8 +71,13 @@ def _performance(r: dict) -> None:
 
 def _plan(r: dict) -> None:
     items = r.get("items", [])
+    strategy = r.get("strategy") or {}
     _stats([(t("Week"), f"{r.get('week_start', '')} → {r.get('week_end', '')}"), (t("Posts"), len(items)),
             (t("Need owner check"), sum(1 for i in items if i.get("needs_owner_check")))])
+    if strategy.get("goals") is not None:  # what the agent actually planned for (goal + paid ads / organic)
+        goals = "".join(_chip(t(g), "green") for g in strategy.get("goals", []))
+        ads = _chip(t("Paid ads"), "amber") if strategy.get("paid_ads") else _chip(t("Organic only"), "teal")
+        st.markdown(f"**{ui.esc(t('Planned for'))}**<br>{goals}{ads}", unsafe_allow_html=True)
     rows = "".join(
         f"<li>{_chip(i.get('format', ''), 'gray')}<div><div class='mp-li-t'>{ui.esc(i.get('caption_draft') or i.get('topic', ''))}</div>"
         f"<div class='mp-li-s'><bdi>{ui.esc(i.get('weekday', ''))} · {ui.esc(i.get('date', ''))} · {ui.esc(i.get('time', ''))}</bdi>"
@@ -121,6 +127,24 @@ def _competitors(r: dict) -> None:
         _notes(r["how_to_collect"])
 
 
+# each kind of result gets its own icon + color band, so the user sees at a glance what it is
+TASK_LOOK = {
+    "write_captions": ("edit_calendar", "indigo"), "plan_content": ("calendar_month", "indigo"),
+    "analyze_performance": ("insights", "violet"), "keyword_research": ("key", "amber"),
+    "digital_presence_audit": ("verified", "sky"), "compare_competitors": ("groups", "rose"),
+}
+
+
+def _head(task: str, agent: str) -> None:
+    icon_name, tone = TASK_LOOK.get(task, ("smart_toy", "indigo"))
+    color = ui.TONES[tone][1]
+    title = t(agents_bridge.TEAM_TASKS[task][1]) if task in agents_bridge.TEAM_TASKS else task
+    who = t(agents_bridge.AGENT_LABELS.get(agent, agent)) if agent else ""
+    st.markdown(f"<div class='mp-result-head' style='--tone:{color}'>{ui.icon_chip(icon_name, tone, 40)}"
+                f"<div><div class='mp-rh-t'>{ui.esc(title)}</div><div class='mp-rh-s'>{ui.esc(who)}</div></div></div>",
+                unsafe_allow_html=True)
+
+
 RENDERERS = {"analyze_performance": _performance, "plan_content": _plan, "write_captions": _plan,
              "keyword_research": _keywords, "digital_presence_audit": _presence, "compare_competitors": _competitors}
 
@@ -130,6 +154,7 @@ def render(resp: dict) -> None:
     data = resp.get("data") or {}
     result, task = data.get("result"), data.get("task")
     if isinstance(result, dict) and task in RENDERERS:
+        _head(task, resp.get("agent", ""))
         try:
             RENDERERS[task](result)
         except Exception:  # noqa: BLE001 — a new result shape must never break the page

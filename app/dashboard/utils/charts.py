@@ -2,7 +2,7 @@
 Chart helpers (Altair, comes with Streamlit).
 Style: soft gradient areas, rounded bars, one y-axis per chart, quiet grid,
 hover tooltips, a legend whenever there is more than one series.
-Series colors (indigo, orange, teal, rose) were checked for color-blind safety.
+Series colors (teal, lime, lavender, rose — on a white card) were checked for color-blind safety.
 """
 
 from __future__ import annotations
@@ -14,7 +14,8 @@ import streamlit as st
 from utils.i18n import t
 from utils.ui import GRID, INDIGO, INK, INK_2, ORANGE, ROSE, TEAL
 
-FONT = "'IBM Plex Sans Arabic', 'Segoe UI', sans-serif"
+FONT = "Cairo, 'Segoe UI', sans-serif"
+CARD, RULE = "#FFFFFF", "#C3D1CB"   # white card behind the charts, guide lines
 
 
 def _style(chart: alt.Chart, height: int = 260) -> alt.Chart:
@@ -42,16 +43,16 @@ def line_chart(df: pd.DataFrame, x: str, y: str, y_title: str, color: str = INDI
     area = base.mark_area(
         interpolate="monotone",
         color=alt.Gradient(gradient="linear", x1=1, x2=1, y1=1, y2=0,
-                           stops=[alt.GradientStop(color="#ffffff", offset=0), alt.GradientStop(color=color, offset=1)]),
-        opacity=.28,
+                           stops=[alt.GradientStop(color=CARD, offset=0), alt.GradientStop(color=color, offset=1)]),
+        opacity=.3,
     )
     line = base.mark_line(color=color, strokeWidth=2.5, interpolate="monotone")
     # invisible points catch the mouse; the nearest one is shown with a guide line + tooltip
     catcher = base.mark_point(size=400, opacity=0).add_params(hover)
-    rule = base.mark_rule(color="#CBD5E1", strokeDash=[4, 4]).encode(
+    rule = base.mark_rule(color=RULE, strokeDash=[4, 4]).encode(
         tooltip=[alt.Tooltip(f"{x}:T", title=t("Date"), format="%a %d %b %Y"), alt.Tooltip(f"{y}:Q", title=y_title, format=",")],
     ).transform_filter(hover)
-    dot = base.mark_point(color=color, filled=True, size=90, stroke="white", strokeWidth=2.5, opacity=1).transform_filter(hover)
+    dot = base.mark_point(color=color, filled=True, size=90, stroke=CARD, strokeWidth=2.5, opacity=1).transform_filter(hover)
     return alt.layer(area, line, catcher, rule, dot)
 
 
@@ -61,7 +62,7 @@ def stacked_bars(df: pd.DataFrame, x: str, series: dict[str, str], y_title: str,
     long = df.melt(id_vars=[x], value_vars=list(series), var_name="series", value_name="value")
     long["series"] = long["series"].map(series)
     order = list(series.values())
-    return alt.Chart(long).mark_bar(stroke="white", strokeWidth=1.5, cornerRadius=3).encode(
+    return alt.Chart(long).mark_bar(stroke=CARD, strokeWidth=1.5, cornerRadius=3).encode(
         x=alt.X(f"{x}:T", title=None, axis=alt.Axis(format=x_format, tickCount=6, grid=False)),
         y=alt.Y("value:Q", title=y_title, stack="zero"),
         color=alt.Color("series:N", scale=alt.Scale(domain=order, range=[INDIGO, ORANGE, TEAL][: len(order)]), sort=order),
@@ -86,7 +87,7 @@ def gain_loss_bars(df: pd.DataFrame, x: str, gain: str, loss: str, x_format: str
         tooltip=[alt.Tooltip(f"{x}:T", title=t("Date"), format="%d %b %Y"), alt.Tooltip("series:N", title=" "),
                  alt.Tooltip("value:Q", title=t("Followers"), format="+,")],
     )
-    zero = alt.Chart(pd.DataFrame({"y": [0]})).mark_rule(color="#CBD5E1").encode(y="y:Q")
+    zero = alt.Chart(pd.DataFrame({"y": [0]})).mark_rule(color=RULE).encode(y="y:Q")
     return alt.layer(bars, zero)
 
 
