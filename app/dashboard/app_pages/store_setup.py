@@ -84,13 +84,17 @@ with st.container(key="card_profile"):
 
 # ====================================================== database connection (agents_bridge.py)
 conn = agents_bridge.connection_status()
-with st.expander(t("Database connection"), icon=":material/database:", expanded=bool(profile.get("company_id"))):
-    for ok, label in ((conn["schema"], "database/schema.sql"), (conn["database"], "SUPABASE_URL + key (.env)"),
+with st.expander(t("Team connections"), icon=":material/hub:", expanded=bool(profile.get("company_id"))):
+    for ok, label in ((bool(conn["team_agents"]), f"{t('Marketing & SEO agents')} · Leen_Marketing_SEO/"),
+                      (bool(conn["posts_csv"]), f"{t('Instagram posts file')} · 05_Marketing/6a_posts_last_6_months.csv"),
+                      (conn["llm"], f"{t('Captions')} · GROQ_API_KEY + GROQ_MODEL (.env)"),
+                      (conn["schema"], "database/schema.sql"), (conn["database"], "SUPABASE_URL + key (.env)"),
                       (conn["main_agent"], "N8N_MAIN_AGENT_WEBHOOK (.env)")):
         st.markdown(f":green[:material/check_circle:] `{label}`" if ok
                     else f":gray[:material/radio_button_unchecked:] `{label}` — {t('not added yet')}")
     if not conn["database"]:
         st.info(t(agents_bridge.WAITING_DB), icon=":material/hourglass_empty:")
+    st.caption(t("Link the project with its company_id to use the team's data and agents."))
     companies = agents_bridge.list_companies()
     names = {c["company_id"]: agents_bridge.project_from_company(c)["name"] for c in companies}
     with st.form("link_company", border=False):

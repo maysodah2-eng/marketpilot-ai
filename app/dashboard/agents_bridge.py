@@ -6,8 +6,14 @@ A clean interface over the official sources defined in the repo:
   * Database: Supabase (PostgreSQL), see database/README.md and docs/contracts.md.
               Read through Supabase's REST API with SUPABASE_URL + a key from .env.
               Every query is filtered by company_id (contract §5 rule 2).
-  * Agents:   the Main Agent n8n webhook (N8N_MAIN_AGENT_WEBHOOK in .env), or a
-              Python function a teammate registers with register_agent().
+  * Agents:   - Marketing + SEO: the team's package in Leen_Marketing_SEO/ (marketpilot.api.dispatch),
+                called in-process, or over HTTP if MARKETPILOT_AGENTS_URL points to its Flask server.
+                It speaks its own draft contract v0.1 (agent/task/params -> status ok/needs_human/error,
+                result); this file converts it to docs/contracts.md v1.1 (§2).
+              - Main Agent: the n8n webhook (N8N_MAIN_AGENT_WEBHOOK in .env).
+              - Any agent: a Python function a teammate registers with register_agent().
+  * Real data in the repo: Leen_Marketing_SEO/data/.../05_Marketing/6a_posts_last_6_months.csv
+              (Instagram posts) -> dashboard numbers. Override with MARKETPILOT_POSTS_CSV.
   * Format:   request / response JSON exactly as docs/contracts.md §1-§2.
 
 Nothing here creates data files. If the database or an agent is not connected yet,
@@ -23,6 +29,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import sys
 import time
 import urllib.error
 import urllib.parse
@@ -61,7 +68,7 @@ CHANNEL_LABELS = {"instagram": "Instagram", "whatsapp": "WhatsApp", "web_chat": 
 # Messages shown in the UI (translated by utils/i18n.py)
 WAITING_DB = "Waiting for the project data to be linked from the database"
 WAITING_AGENT = "Waiting for the agent function to be linked"
-NOT_AVAILABLE = "Not available in the database yet"
+NOT_AVAILABLE = "Not available in the data yet"
 
 JORDAN_TZ = timezone(timedelta(hours=3))
 _AGENTS: dict[str, Callable[[dict], dict]] = {}
@@ -100,6 +107,9 @@ def connection_status() -> dict:
         "schema": bool(root and (root / "database" / "schema.sql").exists()),
         "database": bool(_env("SUPABASE_URL") and _db_key()),
         "main_agent": bool(_env("N8N_MAIN_AGENT_WEBHOOK")) or "main" in _AGENTS,
+        "team_agents": team_agents_location(),
+        "posts_csv": str(posts_csv_path() or ""),
+        "llm": bool(_env("GROQ_API_KEY") and _env("GROQ_MODEL")),
         "agents": {k: is_linked(k) for k in AGENT_KEYS},
     }
 
@@ -189,8 +199,148 @@ def load_agent_logs(company_id: str) -> list[dict] | None:
 
 
 def load_performance(company_id: str) -> list[dict] | None:
-    """Daily channel numbers: not part of the contract / database yet."""
-    return None
+    """Daily channel numbers: not in the contract / database yet, so the team's posts CSV is used."""
+    return load_posts_performance()
+
+
+# ---------------------------------------------------------------------------
+# Team agents package: Leen_Marketing_SEO/ (Marketing + SEO), contract v0.1
+# ---------------------------------------------------------------------------
+TEAM_PACKAGE_DIR = "Leen_Marketing_SEO"
+# task -> (agent, label shown in the app)   (from marketpilot.api.CAPABILITIES)
+TEAM_TASKS = {
+    "write_captions": ("marketing", "Weekly content plan with captions"),
+    "plan_content": ("marketing", "Weekly content plan (topics only)"),
+    "analyze_performance": ("marketing", "What worked in past posts"),
+    "keyword_research": ("seo", "Keyword research"),
+    "digital_presence_audit": ("seo", "Digital presence check"),
+    "compare_competitors": ("seo", "Compare competitors"),
+}
+_PASS_TO_TEAM_ENV = ("GROQ_API_KEY", "GROQ_MODEL", "MARKETPILOT_POSTS_CSV")  # never MARKETPILOT_LLM (mock = fake text)
+
+
+def _team_dir() -> Path | None:
+    root = _repo_root()
+    folder = Path(_env("MARKETPILOT_AGENTS_DIR")) if _env("MARKETPILOT_AGENTS_DIR") else (root / TEAM_PACKAGE_DIR if root else None)
+    return folder if folder and (folder / "marketpilot" / "api.py").exists() else None
+
+
+def _team_api():
+    """Import marketpilot.api from the team folder (None if the folder is not in the repo)."""
+    folder = _team_dir()
+    if folder is None:
+        return None
+    for name in _PASS_TO_TEAM_ENV:  # the package reads these from the process environment
+        if not os.environ.get(name) and _env(name):
+            os.environ[name] = _env(name)
+    if str(folder) not in sys.path:
+        sys.path.append(str(folder))
+    try:
+        from marketpilot import api  # noqa: PLC0415
+        return api
+    except Exception:  # noqa: BLE001 — a broken package must not break the dashboard
+        return None
+
+
+def team_agents_location() -> str:
+    if _env("MARKETPILOT_AGENTS_URL"):
+        return _env("MARKETPILOT_AGENTS_URL")
+    folder = _team_dir()
+    return str(folder) if folder and _team_api() else ""
+
+
+def _team_dispatch(v01_request: dict) -> dict:
+    url = _env("MARKETPILOT_AGENTS_URL")
+    if url:
+        headers = {"Content-Type": "application/json"}
+        if _env("MARKETPILOT_API_KEY"):
+            headers["X-API-Key"] = _env("MARKETPILOT_API_KEY")
+        req = urllib.request.Request(f"{url.rstrip('/')}/agent", method="POST", headers=headers,
+                                     data=json.dumps(v01_request, ensure_ascii=False).encode("utf-8"))
+        with urllib.request.urlopen(req, timeout=120) as r:
+            return json.loads(r.read().decode("utf-8"))
+    api = _team_api()
+    if api is None:
+        raise RuntimeError(WAITING_AGENT)
+    return api.dispatch(v01_request)
+
+
+def _team_to_contract(request: dict, agent: str, task: str, resp: dict) -> dict:
+    """Convert a v0.1 response {status ok|needs_human|error, result, warnings} to contract v1.1 §2."""
+    if not isinstance(resp, dict) or resp.get("status") not in ("ok", "needs_human", "error"):
+        return _error_response(request, agent, "Invalid response from the team agent")
+    if resp["status"] == "error":
+        err = resp.get("error") or {}
+        return _error_response(request, agent, f"{err.get('code', 'ERROR')}: {err.get('message', '')}")
+    result, warnings = resp.get("result") or {}, resp.get("warnings") or []
+    data = {"task": task, "warnings": warnings, "requires_approval": bool(resp.get("requires_approval")), "result": result}
+    if agent == "marketing" and isinstance(result.get("items"), list):  # §4 Marketing: posts
+        data["posts"] = [{"platform": "instagram", "caption": it.get("caption_draft") or "", "topic": it.get("topic"),
+                          "format": it.get("format"), "hashtags": it.get("hashtags_suggested") or [],
+                          "suggested_time": f"{it.get('date')}T{it.get('time')}:00+03:00",
+                          "check_reason": it.get("check_reason") if it.get("needs_owner_check") else None}
+                         for it in result["items"]]
+        reply = f"{len(data['posts'])} posts · {result.get('week_start')} → {result.get('week_end')}"
+    elif agent == "seo" and isinstance(result.get("keywords"), list):  # §4 SEO: keywords
+        gaps = [k["keyword"] for k in result["keywords"] if k.get("coverage") == "gap"]
+        data.update(keywords=[k["keyword"] for k in result["keywords"]], gaps=gaps, platforms=[], descriptions=[])
+        reply = f"{len(data['keywords'])} keywords · {len(gaps)} not used in posts yet"
+    else:
+        reply = TEAM_TASKS.get(task, (agent, task))[1]
+    needs_human = resp["status"] == "needs_human"
+    return {"request_id": request["request_id"], "agent": agent, "status": "escalated" if needs_human else "success",
+            "reply": reply, "escalate": needs_human,
+            "escalation_reason": (warnings[-1] if warnings else "Needs a human") if needs_human else None,
+            "confidence": None,  # not reported by contract v0.1
+            "data": data, "sources": (resp.get("meta") or {}).get("tools_used", [])}
+
+
+def call_team_task(company_id: str, task: str, params: dict | None = None, context: dict | None = None,
+                   message: str = "") -> dict:
+    """Run one task of the team's Marketing/SEO package and return a contract v1.1 output."""
+    agent = TEAM_TASKS[task][0]
+    request = new_request(company_id, message or task, intent=agent)
+    if not is_linked(agent):
+        return _error_response(request, agent, WAITING_AGENT)
+    v01 = {"request_id": request["request_id"][:8], "agent": agent, "task": task,
+           "params": params or {}, "context": context or {}}
+    try:
+        resp = _team_to_contract(request, agent, task, _team_dispatch(v01))
+    except Exception as err:  # noqa: BLE001
+        resp = _error_response(request, agent, f"{type(err).__name__}: {err}")
+    resp.setdefault("created_at", now_iso())
+    return resp
+
+
+def posts_csv_path() -> Path | None:
+    api = _team_api()
+    path = _env("MARKETPILOT_POSTS_CSV") or (api.default_posts_csv() if api else None)
+    return Path(path) if path and Path(path).is_file() else None
+
+
+def load_posts_performance() -> list[dict] | None:
+    """Daily Instagram numbers from the team's posts CSV (None if the file is not there).
+    Views by post type; interactions = likes + comments + saves + shares. Followers are not in this file."""
+    path = posts_csv_path()
+    if path is None or _team_api() is None:
+        return None
+    try:
+        from marketpilot.tools.data_loader import load_posts  # noqa: PLC0415 — the team's own validated reader
+        df = load_posts(str(path))
+    except Exception:  # noqa: BLE001
+        return None
+    kind = {"Reel": "reels_views", "Story": "stories_views"}
+    rows: dict[str, dict] = {}
+    for _, post in df.iterrows():
+        day = str(post["date"])[:10]
+        row = rows.setdefault(day, {"date": day, "channel": "Instagram", "views": 0, "interactions": 0, "reels_views": 0,
+                                    "posts_views": 0, "stories_views": 0, "followers_gained": 0, "followers_lost": 0,
+                                    "total_followers": 0, "posts": 0})
+        row["views"] += int(post["views"])
+        row[kind.get(str(post["type"]), "posts_views")] += int(post["views"])
+        row["interactions"] += int(post["likes"] + post["comments"] + post["saves"] + post["shares"])
+        row["posts"] += 1
+    return [rows[d] for d in sorted(rows)]
 
 
 # ---------------------------------------------------------------------------
@@ -217,8 +367,8 @@ def validate_response(resp: dict) -> list[str]:
         errors.append(f"unknown status: {resp.get('status')}")
     if resp.get("escalate") and not resp.get("escalation_reason"):
         errors.append("escalate=true needs escalation_reason")
-    if not 0 <= _num(resp.get("confidence"), -1) <= 1:
-        errors.append("confidence must be between 0 and 1")
+    if resp.get("confidence") is not None and not 0 <= _num(resp.get("confidence"), -1) <= 1:
+        errors.append("confidence must be between 0 and 1 (or null when the agent does not report it)")
     return errors
 
 
@@ -238,8 +388,12 @@ def register_agent(agent: str, fn: Callable[[dict], dict]) -> None:
 
 
 def is_linked(agent: str) -> bool:
+    if agent in _AGENTS:
+        return True
+    if agent in ("marketing", "seo") and team_agents_location():
+        return True
     # The Main Agent webhook routes to every agent (contract: only the Main Agent talks to the others)
-    return agent in _AGENTS or bool(_env("N8N_MAIN_AGENT_WEBHOOK"))
+    return bool(_env("N8N_MAIN_AGENT_WEBHOOK"))
 
 
 def _post_webhook(payload: dict) -> dict:
@@ -264,7 +418,7 @@ def run_agent(agent: str, request: dict) -> dict:
     problems = validate_response(resp)
     if problems:
         return _error_response(request, agent, "Invalid contract output: " + "; ".join(problems))
-    if _num(resp.get("confidence")) < CONFIDENCE_ESCALATE_BELOW and resp["status"] == "success":
+    if resp.get("confidence") is not None and _num(resp["confidence"]) < CONFIDENCE_ESCALATE_BELOW and resp["status"] == "success":
         resp.update(escalate=True, escalation_reason=resp.get("escalation_reason") or "Low confidence")
     resp.setdefault("created_at", now_iso())
     return resp
@@ -274,8 +428,12 @@ def ask_main_agent(company_id: str, message: str, intent: str = "other", **kw) -
     return run_agent("main", new_request(company_id, message, intent, **kw))
 
 
-def run_marketing(company_id: str, brief: str, **kw) -> dict:
-    return run_agent("marketing", new_request(company_id, brief, "marketing", **kw))
+def run_marketing(company_id: str, brief: str = "", task: str = "write_captions", params: dict | None = None,
+                  context: dict | None = None, **kw) -> dict:
+    """A registered function gets the contract input; otherwise the team package runs `task`."""
+    if "marketing" in _AGENTS or not team_agents_location():
+        return run_agent("marketing", new_request(company_id, brief, "marketing", **kw))
+    return call_team_task(company_id, task, params, context, brief)
 
 
 def run_customer_service(company_id: str, message: str, channel: str = "web_chat",
@@ -284,8 +442,11 @@ def run_customer_service(company_id: str, message: str, channel: str = "web_chat
                                                      source="customer", conversation_id=conversation_id, history=history))
 
 
-def run_seo(company_id: str, brief: str, **kw) -> dict:
-    return run_agent("seo", new_request(company_id, brief, "seo", **kw))
+def run_seo(company_id: str, brief: str = "", task: str = "keyword_research", params: dict | None = None,
+            context: dict | None = None, **kw) -> dict:
+    if "seo" in _AGENTS or not team_agents_location():
+        return run_agent("seo", new_request(company_id, brief, "seo", **kw))
+    return call_team_task(company_id, task, params, context, brief)
 
 
 AGENT_FUNCTIONS = {"main": ask_main_agent, "marketing": run_marketing,
@@ -316,13 +477,21 @@ def output_to_suggestions(resp: dict) -> list[dict]:
             "escalation_reason": resp.get("escalation_reason") if resp.get("escalate") else None}
     data = resp.get("data") or {}
     if resp["agent"] == "marketing" and data.get("posts"):
-        return [base | {"source_ref": f"{ref}#{n}", "type": "Post",
+        fmt = {"reel": "Reel", "story": "Story"}
+        return [base | {"source_ref": f"{ref}#{n}", "type": fmt.get(str(p.get("format", "")).lower(), "Post"),
                         "channel": CHANNEL_LABELS.get(str(p.get("platform", "")).lower(), "Instagram"),
-                        "text": f"{p.get('caption', '')}\n{' '.join(p.get('hashtags') or [])}".strip(),
-                        "suggested_time": p.get("suggested_time")} for n, p in enumerate(data["posts"])]
+                        # topics-only plan: no caption yet -> the card shows the topic to approve
+                        "text": (f"{p.get('caption')}\n{' '.join(p.get('hashtags') or [])}".strip() if p.get("caption")
+                                 else f"[{p.get('format', '')}] {p.get('topic', '')}").strip(),
+                        "suggested_time": p.get("suggested_time"),
+                        "escalation_reason": p.get("check_reason") or base["escalation_reason"]}
+                for n, p in enumerate(data["posts"])]
     if resp["agent"] == "seo" and (data.get("keywords") or data.get("descriptions")):
-        text = "\n".join([*data.get("descriptions", []), " ".join(f"#{k}" for k in data.get("keywords", []))]).strip()
+        words = data.get("gaps") or data.get("keywords", [])
+        text = "\n".join([*data.get("descriptions", []), " · ".join(words)]).strip()
         return [base | {"source_ref": ref, "type": "Other", "channel": "Google Business", "text": text}]
+    if data.get("task"):  # team analysis tasks (performance, presence, competitors) are information, not content
+        return []
     if resp.get("reply"):
         return [base | {"source_ref": ref, "type": "Reply" if resp["agent"] == "customer_service" else "Other",
                         "channel": "Other", "text": resp["reply"]}]
@@ -354,9 +523,9 @@ def sync_project(project: dict) -> list[str]:
 
     Sets project['meta']['bridge'] to one of:
       "demo"       project not linked to a company_id (local demo / manual project)
-      "waiting_db" linked, but the database is not connected yet
+      "waiting_db" linked, but the database is not connected yet (numbers can still come from the posts CSV)
       "ok"         data read from the database
-    and project['meta']['missing'] to what the database does not provide yet.
+    and project['meta']['missing'] to what is not available yet (items / performance / followers).
     Data typed in the app is only replaced when the database data itself changes.
     """
     meta, cid = project["meta"], project["profile"].get("company_id")
@@ -368,11 +537,9 @@ def sync_project(project: dict) -> list[str]:
     if agents != project["agents"]:
         project["agents"] = agents
         changes.append("agents")
-    if not connection_status()["database"]:
-        meta["bridge"], meta["missing"] = "waiting_db", ["items", "performance"]
-        return changes
     seen = meta.setdefault("db_seen", {})
-    for key, rows in (("items", load_products(cid)), ("performance", load_performance(cid))):
+    db = connection_status()["database"]
+    for key, rows in (("items", load_products(cid) if db else None), ("performance", load_performance(cid))):
         if rows is None:
             missing.append(key)
             continue
@@ -390,7 +557,10 @@ def sync_project(project: dict) -> list[str]:
                 known.add(card["source_ref"])
                 next_id += 1
                 changes.append("content") if "content" not in changes else None
-    meta["bridge"], meta["missing"] = "ok", missing
+    if project["performance"] and not any(r.get("total_followers") for r in project["performance"]):
+        missing.append("followers")  # the posts file has no follower numbers
+    meta["bridge"], meta["missing"] = ("ok" if db else "waiting_db"), missing
+    meta["performance_source"] = "posts_csv" if "performance" not in missing else None
     return changes
 
 

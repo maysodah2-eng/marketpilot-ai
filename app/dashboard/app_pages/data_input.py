@@ -20,14 +20,17 @@ lbl = state.labels()
 ui.page_header(t("Data input"), t("Add your {items}, daily numbers and notes. Everything is saved automatically.",
                                   items=lbl["items"].lower()))
 
-# Linked to a company in the database? Say where the data comes from (no invented numbers).
+# Linked to a company? Say where the data comes from (no invented numbers).
 if profile.get("company_id"):
-    if project["meta"].get("bridge") == "waiting_db":
-        st.info(t(agents_bridge.WAITING_DB), icon=":material/hourglass_empty:")
+    missing = project["meta"].get("missing", [])
+    if "items" in missing:
+        st.info(f"{lbl['items']}: {t(agents_bridge.WAITING_DB)}", icon=":material/hourglass_empty:")
     else:
         st.caption(":material/database: " + t("Products are read from the database. A database change replaces edits made here."))
-        if "performance" in project["meta"].get("missing", []):
-            st.caption(f"{t('Daily numbers')}: {t(agents_bridge.NOT_AVAILABLE)}")
+    if project["meta"].get("performance_source") == "posts_csv":
+        st.caption(":material/insights: " + t("Daily numbers come from the team's Instagram posts file (05_Marketing)."))
+    elif "performance" in missing:
+        st.caption(f"{t('Daily numbers')}: {t(agents_bridge.NOT_AVAILABLE)}")
 
 tab_items, tab_perf, tab_notes = st.tabs([
     f":material/inventory_2: {lbl['items']}", f":material/insights: {t('Daily numbers')}", f":material/sticky_note_2: {t('Notes')}",

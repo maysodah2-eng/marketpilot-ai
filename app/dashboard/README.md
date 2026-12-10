@@ -59,27 +59,28 @@ Every save shows a short confirmation message and is written to `data/projects/<
 | `data/projects/*.json` | One saved file per project (created automatically) |
 | `data/team/README.md` | File formats your teammates should send |
 
-## Database and agents (`agents_bridge.py`)
+## Team data and agents (`agents_bridge.py`)
 
-`agents_bridge.py` is the only file that talks to the team's system. It follows `docs/contracts.md`:
-every request and response uses the contract JSON, and every query is filtered by `company_id`.
+`agents_bridge.py` is the only file that talks to the team's system. Everything it returns follows
+`docs/contracts.md` v1.1 (request §1, response §2) and is filtered by `company_id`.
+Link a project in **Project setup → Team connections** (enter its `company_id`).
 
-* **Database:** Supabase (see `database/README.md`). Add `SUPABASE_URL` and `SUPABASE_ANON_KEY` to the
-  repo's `.env` (copy `.env.example`). Tables used: `business_profile`, `products`, `escalations`, `agent_logs`.
-  When `database/schema.sql` is added, check the `TABLES` map at the top of the file.
-* **Agents:** add `N8N_MAIN_AGENT_WEBHOOK` to `.env`, or link a Python function:
+| Source in the repo | Used for | Status today |
+|---|---|---|
+| `Leen_Marketing_SEO/` (Marketing + SEO agents) | **Ask an agent** on Content approval: weekly plan, captions, keyword research, presence check, competitors | Connected (called in-process; or set `MARKETPILOT_AGENTS_URL` to its Flask server) |
+| `Leen_Marketing_SEO/data/.../05_Marketing/6a_posts_last_6_months.csv` | Dashboard numbers (views by type, interactions) | Connected. Followers are not in this file, so they show "Not available" |
+| `GROQ_API_KEY` + `GROQ_MODEL` in `.env` | Captions (`write_captions`) | Needed for captions; without them the app shows `LLM_NOT_CONFIGURED` |
+| Supabase (`database/`, `SUPABASE_URL` + key) | Products, escalations, agent logs | Waiting for `database/schema.sql` and the keys |
+| `N8N_MAIN_AGENT_WEBHOOK` | Main Agent, Customer Service, owner decisions | Waiting |
 
-  ```python
-  import agents_bridge
-  agents_bridge.register_agent("marketing", my_agent)   # contract input -> contract output
-  ```
+The Marketing/SEO package speaks its own draft contract v0.1 (`agent, task, params` -> `status ok|needs_human|error, result`).
+The bridge converts it: `ok` -> `success`, `needs_human` -> `escalated`, `error` -> `error` with the reason,
+plan items -> `data.posts`, keywords -> `data.keywords`. v0.1 has no `confidence`, so it is `null`.
+The app never uses `MARKETPILOT_LLM=mock`, so no fake captions are shown.
 
-  Ready-made calls: `ask_main_agent()`, `run_marketing()`, `run_customer_service()`, `run_seo()`,
-  `validate_response()`.
-
-While nothing is connected, the pages say **"Waiting for the project data to be linked from the database"**
-or **"Waiting for the agent function to be linked"**. No data files are created.
-Link a project to its company in **Project setup → Database connection**.
+For teammates: `agents_bridge.register_agent("customer_service", my_fn)` links any agent function
+(contract input -> contract output). Ready-made calls: `call_team_task()`, `run_marketing()`, `run_seo()`,
+`run_customer_service()`, `ask_main_agent()`, `validate_response()`.
 
 ## Connecting teammates' data (simple drop-folder)
 

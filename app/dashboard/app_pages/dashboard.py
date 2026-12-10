@@ -31,6 +31,10 @@ elif df.empty:
     ui.empty_state(t("No performance numbers yet. Add them on the Data input page (or import a CSV)."),
                    page="app_pages/data_input.py", action=t("Add performance numbers"))
 else:
+    no_followers = "followers" in project["meta"].get("missing", [])
+    if project["meta"].get("performance_source") == "posts_csv":
+        st.caption(":material/insights: " + t("Numbers from the team's Instagram posts file, {start} → {end}.",
+                                              start=df["date"].min().date(), end=df["date"].max().date()))
     # ---------------- 4 key numbers ----------------
     ui.kpi_row([
         ui.kpi_tile(t("Total views"), ui.fmt_num(s["views"][0]), s["views"][1], vs, icon_name="visibility", tone="indigo",
@@ -39,6 +43,8 @@ else:
                     tone="rose", help=t("Likes, comments, shares and saves.")),
         ui.kpi_tile(t("Engagement rate"), f"{s['engagement_rate'][0]:.2f}%", s["engagement_rate"][1], vs, icon_name="bolt",
                     tone="orange", help=t("Interactions divided by views. Higher means people react more to your content.")),
+        ui.kpi_tile(t("Followers now"), "—", None, t(agents_bridge.NOT_AVAILABLE), icon_name="groups", tone="teal")
+        if no_followers else
         ui.kpi_tile(t("Followers now"), f"{s['total_followers']:,.0f}", None,
                     f"{t('Net new followers')}: {s['net_followers'][0]:+,.0f}", icon_name="groups", tone="teal"),
     ])
@@ -55,7 +61,10 @@ else:
     with right:
         with st.container(key="card_chart_followers"):
             ui.section(t("Follower movement"), t("New followers vs. unfollows {grain}", grain=grain))
-            charts.show(charts.gain_loss_bars(chart_df, "date", "followers_gained", "followers_lost", xfmt))
+            if no_followers:
+                st.caption(t(agents_bridge.NOT_AVAILABLE))
+            else:
+                charts.show(charts.gain_loss_bars(chart_df, "date", "followers_gained", "followers_lost", xfmt))
 
     # ---------------- extra charts + raw numbers (folded away) ----------------
     with st.expander(t("More charts and numbers"), icon=":material/add_chart:"):
