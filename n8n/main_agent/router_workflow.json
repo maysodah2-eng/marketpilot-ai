@@ -1,0 +1,780 @@
+{
+  "name": "MarketPilot — Main Agent v0.7 (Claude)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "main-agent",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "a1",
+      "name": "Webhook (inbound message)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "marketpilot-main-agent"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Normalize inbound request: accepts Team Contract v1.1 AND the legacy format, validates, decides rule vs LLM, builds the Groq request\nconst b = $input.first().json.body ?? $input.first().json;\nconst UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nconst uuid4 = () => {\n  try { if (globalThis.crypto && globalThis.crypto.randomUUID) return globalThis.crypto.randomUUID(); } catch (e) {}\n  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {\n    const r = (Math.random() * 16) | 0; return (c === 'x' ? r : (r & 3) | 8).toString(16);\n  });\n};\nconst ATT_TYPES = ['image', 'shared_post', 'story_reaction'];\nconst LEGACY_TYPES = ['text', 'image', 'shared_post', 'story_reply_text', 'story_reaction', 'audio'];\nconst errors = [];\nconst CHANNELS = ['whatsapp', 'instagram', 'web_chat', 'dashboard', 'test'];\n\n// text: v1.1 `message` or legacy `message_text`\nlet text = String(b.message ?? b.message_text ?? '').trim();\nif (text === '—' || text === '-') text = '';\n\n// attachments: v1.1 array, or derived from the legacy message_type\nlet attachments = Array.isArray(b.attachments)\n  ? b.attachments.filter(a => a && ATT_TYPES.includes(a.type)).map(a => ({ type: a.type, url: a.url ?? null }))\n  : [];\nconst legacy_type = LEGACY_TYPES.includes(b.message_type) ? b.message_type : 'text';\nif (!attachments.length && ATT_TYPES.includes(legacy_type)) attachments = [{ type: legacy_type, url: null }];\nconst message_type = attachments[0]?.type ?? legacy_type;\n\n// history: v1.1 array, or legacy context.last_store_message\nlet history = Array.isArray(b.history)\n  ? b.history.filter(h => h && typeof h.text === 'string' && h.text.trim())\n      .map(h => ({ role: ['customer', 'agent', 'owner'].includes(h.role) ? h.role : 'customer', text: h.text.trim() }))\n  : [];\nconst legacy_ctx = String(b.context?.last_store_message ?? '').trim();\nif (!history.length && legacy_ctx) history = [{ role: 'agent', text: legacy_ctx }];\n\n// source: default customer; owner only from a trusted channel (dashboard / test)\nlet source = 'customer';\nif (b.source !== undefined && b.source !== null && b.source !== '') {\n  if (!['customer', 'owner'].includes(b.source)) errors.push(\"source must be 'customer' or 'owner'\");\n  else source = b.source;\n}\nif (source === 'owner' && !['dashboard', 'test'].includes(b.channel)) errors.push(\"source 'owner' is only allowed when channel is 'dashboard' or 'test'\");\n\nif (!UUID_RE.test(String(b.company_id ?? ''))) errors.push('company_id must be a UUID');\nif (b.request_id && !UUID_RE.test(String(b.request_id))) errors.push('request_id must be a UUID');\nif (b.conversation_id && !UUID_RE.test(String(b.conversation_id))) errors.push('conversation_id must be a UUID');\nif (!CHANNELS.includes(b.channel)) errors.push('channel must be one of: ' + CHANNELS.join(', '));\nif (!text && !attachments.length && ['text', 'story_reply_text'].includes(legacy_type)) errors.push('message (or an attachment) is required');\n\n// Only evaluation traffic (channel=test) may pick the model; real customers never control it\nconst provider = ($env.LLM_PROVIDER || 'anthropic').toLowerCase() === 'groq' ? 'groq' : 'anthropic';\nconst default_model = $env.ROUTER_MODEL || (provider === 'groq' ? 'openai/gpt-oss-120b' : 'claude-haiku-5-5');\nconst router_model = (b.channel === 'test' && b.model) ? String(b.model) : default_model;\n\n// Message with no text → deterministic rule, no LLM call (saves tokens)\nlet rule_sub_intent = null;\nif (!text) rule_sub_intent = source === 'owner' ? 'other' : (message_type === 'story_reaction' ? 'context_dependent' : 'media_share');\n\nconst SYSTEM_PROMPT = \"You are the Router of MarketPilot AI, an assistant for a business in Jordan that receives customer DMs (Instagram / WhatsApp / website chat) and messages from the business owner.\\nMessages are in Jordanian/Levantine/Iraqi/Gulf Arabic, MSA, English, Arabizi, or mixed. Many are very short.\\n\\nYou receive:\\n- SOURCE: \\\"customer\\\" or \\\"owner\\\" (who wrote the message).\\n- MESSAGE: the text (may be empty if only an attachment was sent).\\n- ATTACHMENTS: attachment types such as \\\"image\\\", \\\"shared_post\\\", \\\"story_reaction\\\" (or \\\"none\\\").\\n- HISTORY: the last 4 messages, oldest first, as \\\"customer: ...\\\", \\\"agent: ...\\\" or \\\"owner: ...\\\" (may be empty). Context only.\\n\\nChoose exactly ONE sub_intent:\\n\\n| sub_intent | Use when the sender... |\\n|---|---|\\n| price_inquiry | asks the price/cost of something, asks for a lower price or \\\"final price\\\", states a budget, or asks for something cheaper |\\n| product_inquiry | asks whether the business sells/makes a type of product, asks \\\"do you make something like this?\\\", or asks about a product in general or an existing product — a question without a clear intention to buy |\\n| product_specification | asks or answers about size, dimensions, material, what is included, a variant or option, with/without a part, or mentions the size of a room/space or other measurements |\\n| availability_inquiry | asks if a specific item/color/model is in stock or available now |\\n| delivery_inquiry | asks about delivery, delivery area/city/country, delivery cost, or installation with delivery |\\n| store_information | asks about location, branch/showroom, opening hours, contact |\\n| product_images_request | asks to see photos/more pictures of products |\\n| cleaning_care_inquiry | asks about cleaning, maintenance, durability in use |\\n| payment_inquiry | asks about payment methods, installments, deposit |\\n| customization_request | actually asks the business to make, tailor or modify something to specific measurements or a specific design (made-to-measure, custom-built, copied from a photo), or asks how long such custom work takes. Only an explicit request counts: asking whether they make something, asking about an existing product, or just giving measurements is NOT customization. Measurements alone → product_specification; measurements together with an explicit request to make/tailor something to them → customization_request |\\n| purchase_intent | says they want to buy/order now, asks how to buy, or says they want specific products or lists pieces they want to take (\\\"I want X and Y\\\", \\\"بدي ...\\\"), even if payment is not mentioned |\\n| order_inquiry | asks about an existing/agreed order: start date, timing, status |\\n| invoice_request | asks for an invoice or receipt |\\n| complaint | reports a problem (wrong size, damage, defect, lateness or delay of something already promised, no follow-up), objects to something the business did — including how it uses the customer's photos/videos/data or their privacy — asks the business to remove, stop or take down something, or says nobody contacted them. Merely asking when something will be ready is order_inquiry, not complaint |\\n| context_dependent | a fragment that only makes sense as a reply to the last message in HISTORY (\\\"yes\\\", a number, \\\"with it\\\", \\\"or without\\\") and doesn't fit any category above on its own |\\n| greeting | only a greeting (hi, salam, good evening) |\\n| thanks_feedback | only thanks, compliments, or polite closing |\\n| marketing_request | (owner only) asks for posts, captions, campaigns, offers, or content ideas |\\n| seo_request | (owner only) asks about SEO, keywords, search ranking, or platform/profile descriptions |\\n| other | off-topic, jokes, side comments or personal remarks (even when they mention a place or country), or technical problems (e.g. \\\"can't send a photo\\\") |\\n\\nRules:\\n1. Greeting + a real question → classify by the question.\\n2. Classify MESSAGE. Use HISTORY only to understand short replies.\\n3. If SOURCE=owner: choose ONLY from marketing_request, seo_request, other. If SOURCE=customer: NEVER choose marketing_request or seo_request.\\n4. discount_request = true if the customer is negotiating or asking for a lower price/discount (the sub_intent stays price_inquiry). Always false when SOURCE=owner.\\n5. confidence is your honest probability (0.0–1.0) that the sub_intent is correct. Use < 0.6 when unsure.\\n6. reason: one short English sentence.\\n\\nReturn ONLY valid JSON:\\n{\\\"sub_intent\\\": \\\"...\\\", \\\"discount_request\\\": false, \\\"confidence\\\": 0.0, \\\"reason\\\": \\\"...\\\"}\";\nconst hist = history.slice(-4).map(h => `${h.role}: ${h.text}`).join('\\n') || '(none)';\nconst att = attachments.length ? attachments.map(a => a.type).join(', ') : 'none';\nconst user = `SOURCE: ${source}\\nMESSAGE: ${text || '(empty)'}\\nATTACHMENTS: ${att}\\nHISTORY:\\n${hist}`;\n\nreturn [{ json: {\n  request_id: b.request_id || uuid4(),\n  company_id: b.company_id, channel: b.channel, customer_id: b.customer_id ?? null,\n  conversation_id: b.conversation_id || null, source,\n  message_type, message_text: text, attachments, history,\n  timestamp: b.timestamp || new Date().toISOString(),\n  started_at: Date.now(), validation_errors: errors,\n  use_llm: rule_sub_intent === null, rule_sub_intent,\n  llm_provider: provider,\n  llm_body: provider === 'anthropic'\n    ? { model: router_model, max_tokens: 500, system: SYSTEM_PROMPT,\n        messages: [ { role: 'user', content: user } ] }\n    : { model: router_model, temperature: 0,\n        ...(router_model.startsWith('openai/gpt-oss') ? { reasoning_effort: 'low' } : {}),\n        response_format: { type: 'json_object' },\n        messages: [ { role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: user } ] }\n}}];"
+      },
+      "id": "a2",
+      "name": "Normalize input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "a3c",
+              "leftValue": "={{ $json.validation_errors.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a3",
+      "name": "Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "a8c",
+              "leftValue": "={{ $json.use_llm }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a8",
+      "name": "Needs LLM?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        660,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.llm_provider === 'groq' ? 'https://api.groq.com/openai/v1/chat/completions' : 'https://api.anthropic.com/v1/messages' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "={{ $json.llm_provider === 'groq' ? 'Authorization' : 'x-api-key' }}",
+              "value": "={{ $json.llm_provider === 'groq' ? 'Bearer ' + $env.GROQ_API_KEY : $env.ANTHROPIC_API_KEY }}"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.llm_body) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "a4",
+      "name": "Router LLM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        100
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse LLM output → map sub_intent to intent → escalation rules (contracts.md §2)\nconst SUB_TO_INTENT = {\"price_inquiry\": \"customer_service\", \"product_inquiry\": \"customer_service\", \"product_specification\": \"customer_service\", \"availability_inquiry\": \"customer_service\", \"delivery_inquiry\": \"customer_service\", \"store_information\": \"customer_service\", \"product_images_request\": \"customer_service\", \"cleaning_care_inquiry\": \"customer_service\", \"payment_inquiry\": \"customer_service\", \"media_share\": \"customer_service\", \"context_dependent\": \"customer_service\", \"complaint\": \"escalate\", \"customization_request\": \"escalate\", \"purchase_intent\": \"escalate\", \"invoice_request\": \"escalate\", \"order_inquiry\": \"escalate\", \"greeting\": \"other\", \"thanks_feedback\": \"other\", \"other\": \"other\", \"marketing_request\": \"marketing\", \"seo_request\": \"seo\"};\nconst ROUTES = { customer_service:'cs_agent', marketing:'marketing_agent', seo:'seo_agent', escalate:'owner', other:'fallback' };\nconst ESC_TRIGGER = { complaint:'complaint', customization_request:'custom_size', purchase_intent:'order_confirmation',\n                      order_inquiry:'order_confirmation', invoice_request:'order_confirmation' };\nfunction decide(req, sub_intent, confidence, discount_request, reason, source, threshold) {\n  const intent = SUB_TO_INTENT[sub_intent] || 'escalate';\n  let final_intent = intent, escalation_trigger = null;\n  if (intent === 'escalate') escalation_trigger = ESC_TRIGGER[sub_intent] || 'router_escalate';\n  if (discount_request) { final_intent = 'escalate'; escalation_trigger = 'discount_request'; }\n  if (confidence < threshold && final_intent !== 'escalate') { final_intent = 'escalate'; escalation_trigger = 'low_confidence'; }\n  return {\n    request_id: req.request_id, company_id: req.company_id, channel: req.channel, customer_id: req.customer_id,\n    message_type: req.message_type, message_text: req.message_text,\n    router: { sub_intent, intent, confidence, discount_request: !!discount_request, reason, source },\n    final_intent, routed_to: ROUTES[final_intent], escalated: final_intent === 'escalate', escalation_trigger,\n  };\n}\n\nconst req = $('Normalize input').first().json;\nconst res = $input.first().json;\n// Router-internal threshold (NOT the agents' 0.6 from contract v1.1): per provider, then the generic var, then the built-in default (anthropic 0.5 / groq 0.6)\nconst thrEnv = req.llm_provider === 'groq' ? $env.ROUTER_CONFIDENCE_THRESHOLD_GROQ : $env.ROUTER_CONFIDENCE_THRESHOLD_ANTHROPIC;\nconst threshold = parseFloat(thrEnv || $env.ROUTER_CONFIDENCE_THRESHOLD || (req.llm_provider === 'groq' ? '0.6' : '0.5'));\nconst provider = req.llm_provider;\nlet sub = null, conf = 0, disc = false, reason = 'router_parse_error', raw = null;\ntry {\n  raw = provider === 'groq' ? res.choices[0].message.content\n    : (res.content || []).filter(b => b.type === 'text').map(b => b.text).join('\\n');\n  // strip ```json fences / any text around the JSON object\n  const s = String(raw).replace(/```(?:json)?/gi, '').trim();\n  const p = JSON.parse(s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1));\n  if (SUB_TO_INTENT[p.sub_intent]) { sub = p.sub_intent; conf = Math.max(0, Math.min(1, Number(p.confidence) || 0)); disc = !!p.discount_request; reason = p.reason || ''; }\n} catch (e) {}\nif (!sub) {\n  // keep a short sample of the raw reply so the cause is visible in the eval CSV / agent_logs\n  const kinds = Array.isArray(res.content) ? res.content.map(b => b.type).join(',') : (res.choices ? 'choices' : 'none');\n  const sample = String(raw ?? JSON.stringify(res.error ?? res)).replace(/\\s+/g, ' ').slice(0, 200);\n  reason = `router_parse_error: stop=${res.stop_reason ?? res.choices?.[0]?.finish_reason ?? '?'}, blocks=${kinds}, raw=${sample}`;\n}\n// Owner messages may only be marketing_request / seo_request / other; no discount flag for the owner\nif (sub && req.source === 'owner') {\n  disc = false;\n  if (!['marketing_request', 'seo_request', 'other'].includes(sub)) { reason = `owner message coerced to other (LLM returned ${sub}). ` + reason; sub = 'other'; }\n}\nconst out = sub ? decide(req, sub, conf, disc, reason, 'llm', threshold)\n                : { ...decide(req, 'other', 0, false, reason, 'llm', threshold), final_intent: 'escalate', routed_to: 'owner', escalated: true, escalation_trigger: 'low_confidence' };\nconst usage = res.usage || {};\nreturn [{ json: { ...out, provider, model: res.model,\n  prompt_tokens: (provider === 'groq' ? usage.prompt_tokens : usage.input_tokens) ?? null,\n  completion_tokens: (provider === 'groq' ? usage.completion_tokens : usage.output_tokens) ?? null,\n  latency_ms: Date.now() - req.started_at } }];"
+      },
+      "id": "a5",
+      "name": "Parse + map + rules",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Non-text message without caption → rule-based route (no LLM)\nconst SUB_TO_INTENT = {\"price_inquiry\": \"customer_service\", \"product_inquiry\": \"customer_service\", \"product_specification\": \"customer_service\", \"availability_inquiry\": \"customer_service\", \"delivery_inquiry\": \"customer_service\", \"store_information\": \"customer_service\", \"product_images_request\": \"customer_service\", \"cleaning_care_inquiry\": \"customer_service\", \"payment_inquiry\": \"customer_service\", \"media_share\": \"customer_service\", \"context_dependent\": \"customer_service\", \"complaint\": \"escalate\", \"customization_request\": \"escalate\", \"purchase_intent\": \"escalate\", \"invoice_request\": \"escalate\", \"order_inquiry\": \"escalate\", \"greeting\": \"other\", \"thanks_feedback\": \"other\", \"other\": \"other\", \"marketing_request\": \"marketing\", \"seo_request\": \"seo\"};\nconst ROUTES = { customer_service:'cs_agent', marketing:'marketing_agent', seo:'seo_agent', escalate:'owner', other:'fallback' };\nconst ESC_TRIGGER = { complaint:'complaint', customization_request:'custom_size', purchase_intent:'order_confirmation',\n                      order_inquiry:'order_confirmation', invoice_request:'order_confirmation' };\nfunction decide(req, sub_intent, confidence, discount_request, reason, source, threshold) {\n  const intent = SUB_TO_INTENT[sub_intent] || 'escalate';\n  let final_intent = intent, escalation_trigger = null;\n  if (intent === 'escalate') escalation_trigger = ESC_TRIGGER[sub_intent] || 'router_escalate';\n  if (discount_request) { final_intent = 'escalate'; escalation_trigger = 'discount_request'; }\n  if (confidence < threshold && final_intent !== 'escalate') { final_intent = 'escalate'; escalation_trigger = 'low_confidence'; }\n  return {\n    request_id: req.request_id, company_id: req.company_id, channel: req.channel, customer_id: req.customer_id,\n    message_type: req.message_type, message_text: req.message_text,\n    router: { sub_intent, intent, confidence, discount_request: !!discount_request, reason, source },\n    final_intent, routed_to: ROUTES[final_intent], escalated: final_intent === 'escalate', escalation_trigger,\n  };\n}\n\nconst req = $input.first().json;\nconst out = decide(req, req.rule_sub_intent, 1.0, false, `rule: ${req.message_type} without text`, 'rule', 0);\nreturn [{ json: { ...out, model: null, prompt_tokens: 0, completion_tokens: 0, latency_ms: Date.now() - req.started_at } }];"
+      },
+      "id": "a9",
+      "name": "Rule route (non-text)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify(Object.fromEntries(Object.entries($('Build final response').first().json).filter(([k]) => k !== '_log'))) }}",
+        "options": {}
+      },
+      "id": "a6",
+      "name": "Respond (final)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2240,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: 'invalid_request', details: $json.validation_errors }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "a7",
+      "name": "Respond 400",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build the Team Contract v1.1 Input for the agents, from the Router result\nconst n = $('Normalize input').first().json;\nconst r = $input.first().json;\nlet intent = r.final_intent;\n// Rule 9: marketing / seo only when source = owner\nif (['marketing', 'seo'].includes(intent) && n.source !== 'owner') intent = 'escalate';\nreturn [{ json: {\n  request_id: r.request_id,\n  company_id: r.company_id,\n  conversation_id: n.conversation_id,\n  channel: r.channel,\n  source: n.source,\n  intent,\n  sub_intent: r.router.sub_intent,\n  discount_request: r.router.discount_request,\n  message: r.message_text,\n  attachments: n.attachments,\n  history: n.history   // TODO: if the channel sends no history, load it from Role 5 messages table\n} }];"
+      },
+      "id": "b1",
+      "name": "Build agent request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "sw_customer_service",
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "customer_service",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "customer_service"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "sw_marketing",
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "marketing",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "marketing"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "sw_seo",
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "seo",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "seo"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "sw_escalate",
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "escalate",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "escalate"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "sw_other",
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "other",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "other"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b2",
+      "name": "Route by intent",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1540,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "={{ $env.AGENT_CS_WORKFLOW_ID }}",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "b3",
+      "name": "Agent: customer_service",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1780,
+        0
+      ],
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "={{ $env.AGENT_MARKETING_WORKFLOW_ID }}",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "b4",
+      "name": "Agent: marketing",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1780,
+        140
+      ],
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "={{ $env.AGENT_SEO_WORKFLOW_ID }}",
+          "mode": "id"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "b5",
+      "name": "Agent: seo",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1780,
+        280
+      ],
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Waiting message for the customer while the owner takes over\n// TODO: take the text from business_profile.tone (Shared rule 5) instead of hardcoding\nreturn [{ json: { branch: 'escalate',\n  reply: 'شكراً لتواصلك، حوّلنا رسالتك لصاحب المحل وراح يرد عليك بأقرب وقت.' } }];"
+      },
+      "id": "b6",
+      "name": "Customer waiting message (escalate)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1780,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Simple reply for greeting / thanks / off-topic\n// TODO: take the text from business_profile.tone (Shared rule 5) instead of hardcoding\nconst REPLIES = {\n  greeting: 'أهلاً وسهلاً فيك! كيف بقدر أساعدك؟',\n  thanks_feedback: 'العفو، بنخدمك دايماً. إذا بدك أي شي ثاني احنا موجودين.',\n  other: 'ممكن توضّحلي أكثر شو بتحتاج عشان أقدر أساعدك؟'\n};\nconst sub = $input.first().json.sub_intent;\nreturn [{ json: { branch: 'other', reply: REPLIES[sub] || REPLIES.other } }];"
+      },
+      "id": "b7",
+      "name": "Simple reply (other)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1780,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build the Response to UI (CLAUDE.md §7) from the agent output / branch output.\n// Also builds `_log` (rows for mp.agent_logs / mp.escalations). `_log` is internal: \"Respond (final)\" strips it.\n// TODO: WAIT text should come from business_profile.tone (Shared rule 5)\nconst WAIT = 'شكراً لتواصلك، حوّلنا رسالتك لصاحب المحل وراح يرد عليك بأقرب وقت.';\nconst TRIGGER_AR = {\n  complaint: 'الزبون قدّم شكوى',\n  custom_size: 'الزبون بدو تفصيل أو قياس خاص',\n  order_confirmation: 'الزبون بدو يشتري أو بيسأل عن طلب أو فاتورة',\n  discount_request: 'الزبون بيطلب خصم أو تخفيض سعر',\n  low_confidence: 'النظام مش متأكد من نوع رسالة الزبون',\n  source_not_owner: 'طلب تسويق/SEO وصل من غير صاحب المحل',\n  router_escalate: 'النظام حوّل الرسالة لصاحب المحل'\n};\nconst TRIGGERS = ['discount_request', 'order_confirmation', 'complaint', 'custom_size', 'low_confidence',\n                  'router_escalate', 'agent_error', 'source_not_owner', 'agent_escalated'];   // = mp.escalations CHECK\nconst AGENT_BY_INTENT = { customer_service: 'customer_service', marketing: 'marketing', seo: 'seo' };\nconst ROUTE_BY_INTENT = { customer_service: 'cs_agent', marketing: 'marketing_agent', seo: 'seo_agent', escalate: 'owner', other: 'fallback' };\n\nconst input = $('Build agent request').first().json;\nconst norm = $('Normalize input').first().json;\nlet rt;\ntry { rt = $('Parse + map + rules').first().json; } catch (e) { rt = $('Rule route (non-text)').first().json; }\nconst out = $input.first().json;\n\nlet reply, agent = null, escalated = false, escalation_reason = null;\nlet trigger = null, agent_called = null, agent_status = null;\n\nif (out.branch) {                       // escalate / other branches (no agent called)\n  reply = out.reply;\n  if (input.intent === 'escalate') {\n    escalated = true;\n    const trig = rt.final_intent !== 'escalate' ? 'source_not_owner' : rt.escalation_trigger;\n    trigger = TRIGGERS.includes(trig) ? trig : 'router_escalate';\n    escalation_reason = TRIGGER_AR[trigger] || TRIGGER_AR.router_escalate;\n  }\n} else {                                // an agent was called\n  agent = AGENT_BY_INTENT[input.intent] ?? null;\n  agent_called = agent;\n  const valid = !out.error\n    && ['success', 'needs_info', 'escalated', 'error'].includes(out.status)\n    && out.request_id === input.request_id;\n  if (valid) agent = out.agent || agent;\n  if (!valid || out.status === 'error') {            // error / timeout / bad output\n    const detail = String(out?.error?.message ?? out?.error ?? out?.data?.error ?? 'رد غير صالح أو انتهت المهلة (30 ثانية)').slice(0, 200);\n    escalated = true;\n    escalation_reason = `الـ agent ما رد أو رجّع خطأ: ${detail}`;\n    reply = WAIT;\n    agent_status = 'error'; trigger = 'agent_error';\n  } else if (out.status === 'escalated') {\n    escalated = true;\n    escalation_reason = out.escalation_reason || 'الـ agent حوّل الرسالة لصاحب المحل';\n    reply = out.reply || WAIT;\n    agent_status = 'escalated'; trigger = input.discount_request ? 'discount_request' : 'agent_escalated';\n  } else if (Number(out.confidence) < 0.6) {          // contract: confidence < 0.6 → owner\n    escalated = true;\n    escalation_reason = `ثقة الـ agent منخفضة (${out.confidence})`;\n    reply = WAIT;\n    agent_status = out.status; trigger = 'low_confidence';\n  } else {\n    reply = out.reply;\n    agent_status = out.status;\n  }\n}\n\nconst resp = {\n  request_id: input.request_id,\n  conversation_id: input.conversation_id,\n  reply, escalated, escalation_reason, agent,\n  intent: input.intent,\n  sub_intent: input.sub_intent\n};\nconst total_latency_ms = Date.now() - norm.started_at;\n// Evaluation traffic only (channel = test): extra fields read by eval/eval_router.py\nif (norm.channel === 'test') {\n  Object.assign(resp, {\n    router: rt.router, final_intent: input.intent,\n    prompt_tokens: rt.prompt_tokens, completion_tokens: rt.completion_tokens,\n    latency_ms: rt.latency_ms, total_latency_ms, model: rt.model, provider: rt.provider ?? null\n  });\n}\n// Internal: values for mp.agent_logs (+ mp.escalations when escalated). Stripped by \"Respond (final)\".\nresp._log = {\n  request_id: input.request_id, company_id: input.company_id, conversation_id: input.conversation_id ?? null,\n  channel: input.channel, source: input.source, customer_id: norm.customer_id ?? null,\n  message_text: input.message ?? '',\n  sub_intent: input.sub_intent ?? null, intent: input.intent, discount_request: !!input.discount_request,\n  confidence: Number(rt.router?.confidence ?? 0), reason: rt.router?.reason ?? null,\n  routed_to: ROUTE_BY_INTENT[input.intent] ?? 'fallback',\n  agent: agent_called, agent_status, escalated,\n  model: rt.model ?? null, prompt_tokens: rt.prompt_tokens ?? null, completion_tokens: rt.completion_tokens ?? null,\n  latency_ms: total_latency_ms,\n  trigger, escalation_reason\n};\nreturn [{ json: resp }];"
+      },
+      "id": "b8",
+      "name": "Build final response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2020,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO mp.agent_logs (request_id, company_id, conversation_id, channel, source, customer_id, message_text, sub_intent, intent, discount_request, confidence, reason, routed_to, agent, agent_status, escalated, model, prompt_tokens, completion_tokens, latency_ms) VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7, $8, $9, $10::boolean, $11::numeric, $12, $13, $14, $15, $16::boolean, $17, $18::int, $19::int, $20::int)",
+        "options": {
+          "queryReplacement": "={{ ['request_id', 'company_id', 'conversation_id', 'channel', 'source', 'customer_id', 'message_text', 'sub_intent', 'intent', 'discount_request', 'confidence', 'reason', 'routed_to', 'agent', 'agent_status', 'escalated', 'model', 'prompt_tokens', 'completion_tokens', 'latency_ms'].map(k => ($('Build final response').first().json._log)[k] ?? null) }}",
+          "connectionTimeout": 5
+        }
+      },
+      "id": "c1",
+      "name": "Log decision",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        2460,
+        280
+      ],
+      "credentials": {
+        "postgres": {
+          "id": null,
+          "name": "marketpilot_db"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c2c",
+              "leftValue": "={{ $('Build final response').first().json.escalated }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c2",
+      "name": "Escalated?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2680,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO mp.escalations (request_id, company_id, conversation_id, channel, customer_id, message_text, trigger, escalation_reason, status) VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7, $8, 'open')",
+        "options": {
+          "queryReplacement": "={{ ['request_id', 'company_id', 'conversation_id', 'channel', 'customer_id', 'message_text', 'trigger', 'escalation_reason'].map(k => ($('Build final response').first().json._log)[k] ?? null) }}",
+          "connectionTimeout": 5
+        }
+      },
+      "id": "c3",
+      "name": "Save escalation",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        2900,
+        200
+      ],
+      "credentials": {
+        "postgres": {
+          "id": null,
+          "name": "marketpilot_db"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    }
+  ],
+  "connections": {
+    "Webhook (inbound message)": {
+      "main": [
+        [
+          {
+            "node": "Normalize input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize input": {
+      "main": [
+        [
+          {
+            "node": "Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid?": {
+      "main": [
+        [
+          {
+            "node": "Needs LLM?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 400",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs LLM?": {
+      "main": [
+        [
+          {
+            "node": "Router LLM",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rule route (non-text)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse + map + rules": {
+      "main": [
+        [
+          {
+            "node": "Build agent request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rule route (non-text)": {
+      "main": [
+        [
+          {
+            "node": "Build agent request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build agent request": {
+      "main": [
+        [
+          {
+            "node": "Route by intent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by intent": {
+      "main": [
+        [
+          {
+            "node": "Agent: customer_service",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Agent: marketing",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Agent: seo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Customer waiting message (escalate)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Simple reply (other)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent: customer_service": {
+      "main": [
+        [
+          {
+            "node": "Build final response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent: marketing": {
+      "main": [
+        [
+          {
+            "node": "Build final response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent: seo": {
+      "main": [
+        [
+          {
+            "node": "Build final response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer waiting message (escalate)": {
+      "main": [
+        [
+          {
+            "node": "Build final response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple reply (other)": {
+      "main": [
+        [
+          {
+            "node": "Build final response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build final response": {
+      "main": [
+        [
+          {
+            "node": "Respond (final)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond (final)": {
+      "main": [
+        [
+          {
+            "node": "Log decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log decision": {
+      "main": [
+        [
+          {
+            "node": "Escalated?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escalated?": {
+      "main": [
+        [
+          {
+            "node": "Save escalation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Router LLM": {
+      "main": [
+        [
+          {
+            "node": "Parse + map + rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

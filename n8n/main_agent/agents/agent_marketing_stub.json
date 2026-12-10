@@ -1,0 +1,49 @@
+{
+  "name": "agent_marketing (stub)",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "s1",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// STUB — returns a Team Contract v1.1 Output. Replace with the real agent later.\nconst i = $input.first().json;\nconst out = {\n  request_id: i.request_id ?? null,\n  agent: 'marketing',\n  status: 'success',\n  reply: '[STUB] التسويق: هذا رد تجريبي، الـ agent الحقيقي لسا ما انربط.',\n  escalate: false,\n  escalation_reason: null,\n  confidence: 0.9,\n  data: { posts: [] },\n  sources: ['stub']\n};\nreturn [{ json: out }];"
+      },
+      "id": "s2",
+      "name": "Build stub output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Build stub output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "executionTimeout": 30
+  },
+  "pinData": {}
+}
