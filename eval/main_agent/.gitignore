@@ -1,0 +1,4 @@
+results_*
+report_*
+data/
+__pycache__/

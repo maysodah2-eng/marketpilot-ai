@@ -1,0 +1,49 @@
+{
+  "name": "agent_customer_service (stub)",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "s1",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// STUB — returns a Team Contract v1.1 Output. Replace with the real agent later.\nconst i = $input.first().json;\nconst out = {\n  request_id: i.request_id ?? null,\n  agent: 'customer_service',\n  status: 'success',\n  reply: '[STUB] خدمة العملاء: هذا رد تجريبي، الـ agent الحقيقي لسا ما انربط.',\n  escalate: false,\n  escalation_reason: null,\n  confidence: 0.9,\n  data: { lead: { product: null, size: null, color: null, area: null, date: null }, price_range: { min: null, max: null } },\n  sources: ['stub']\n};\n// Safety net: a discount request must reach the owner (the Router normally catches it first)\nif (i.discount_request === true) {\n  out.status = 'escalated';\n  out.escalate = true;\n  out.escalation_reason = 'الزبون بيطلب خصم أو تخفيض سعر';\n  out.reply = '[STUB] شكراً لتواصلك، رح يتواصل معك صاحب المحل بخصوص السعر.';\n}\nreturn [{ json: out }];"
+      },
+      "id": "s2",
+      "name": "Build stub output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Build stub output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "executionTimeout": 30
+  },
+  "pinData": {}
+}

@@ -1,0 +1,58 @@
+# MarketPilot AI — Main Agent stack (n8n + PostgreSQL)
+# Run (from n8n/main_agent/):  cp .env.example .env  →  fill values  →  docker compose up -d
+# Open: http://localhost:5678
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ../../database/main_agent/init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      retries: 10
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "5678:5678"
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_DATABASE: ${POSTGRES_DB}
+      DB_POSTGRESDB_USER: ${POSTGRES_USER}
+      DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD}
+      GENERIC_TIMEZONE: Asia/Amman
+      TZ: Asia/Amman
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"   # lets nodes read the API keys / LLM_PROVIDER / ROUTER_* below
+      LLM_PROVIDER: ${LLM_PROVIDER:-anthropic}   # anthropic (default) | groq (comparison)
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      ROUTER_MODEL: ${ROUTER_MODEL:-claude-haiku-5-5}
+      AGENT_CS_WORKFLOW_ID: ${AGENT_CS_WORKFLOW_ID:-}
+      AGENT_MARKETING_WORKFLOW_ID: ${AGENT_MARKETING_WORKFLOW_ID:-}
+      AGENT_SEO_WORKFLOW_ID: ${AGENT_SEO_WORKFLOW_ID:-}
+      NODE_EXTRA_CA_CERTS: ${NODE_EXTRA_CA_CERTS:-}   # dev machines with HTTPS-scanning antivirus only
+      ROUTER_CONFIDENCE_THRESHOLD_ANTHROPIC: ${ROUTER_CONFIDENCE_THRESHOLD_ANTHROPIC:-0.5}
+      ROUTER_CONFIDENCE_THRESHOLD_GROQ: ${ROUTER_CONFIDENCE_THRESHOLD_GROQ:-0.6}
+      ROUTER_CONFIDENCE_THRESHOLD: ${ROUTER_CONFIDENCE_THRESHOLD:-}   # legacy fallback; the per-provider vars win
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./agents:/workflows/agents:ro                          # only the workflow files, never .env
+      - ./router_workflow.json:/workflows/router_workflow.json:ro
+
+volumes:
+  pg_data:
+  n8n_data:
