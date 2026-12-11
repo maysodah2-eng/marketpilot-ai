@@ -3,7 +3,10 @@ Extra charts and the raw numbers are inside an expander."""
 
 import streamlit as st
 
+import pandas as pd
+
 import agents_bridge
+import team_db
 from utils import charts, metrics, state, ui
 from utils.i18n import t
 
@@ -82,6 +85,47 @@ else:
         st.dataframe(table[list(cols)], hide_index=True, width="stretch", height=260,
                      column_config={k: st.column_config.Column(v) for k, v in cols.items()}
                      | {"engagement_rate": st.column_config.NumberColumn(t("Engagement %"), format="%.2f")})
+
+# ---------------- Main Agent: what happened with the customers' messages (mp.agent_logs / mp.escalations) ----------------
+INTENT_LABELS = {"customer_service": "Customer service", "marketing": "Marketing", "seo": "SEO / Reputation",
+                 "escalate": "Sent to the owner", "other": "Other (greetings…)"}
+cid = project["profile"].get("company_id")
+with st.container(key="card_main_agent"):
+    ui.section(t("Main Agent · last 7 days"), t("Messages it sorted, and the ones it handed to you"), icon_name="hub", tone="violet")
+    stats = team_db.intent_stats(cid, 7) if cid else None
+    if not cid:
+        st.caption(t("Link this project to a company in Project setup → Team connections first."))
+    elif stats is None:
+        st.caption(t(agents_bridge.WAITING_DB) + " · " + t(team_db.status()["reason"]))
+    else:
+        open_cases = team_db.escalations(cid) or []
+        total = int(sum(r["total"] for r in stats))
+        escalated = int(sum(r["escalated"] for r in stats))
+        latency = [r["avg_latency_ms"] for r in stats if r.get("avg_latency_ms")]
+        cells = [(t("Messages"), f"{total:,}"), (t("Sent to you"), f"{escalated:,}"),
+                 (t("Open cases"), f"{len(open_cases):,}"),
+                 (t("Average answer time"), f"{sum(latency) / len(latency) / 1000:.1f} {t('sec')}" if latency else "—")]
+        st.markdown("<div class='mp-stats'>" + "".join(
+            f"<div class='mp-stat'><div class='mp-stat-l'>{ui.esc(label)}</div><div class='mp-stat-v'><bdi>{ui.esc(v)}</bdi></div></div>"
+            for label, v in cells) + "</div>", unsafe_allow_html=True)
+        if total:
+            left, right = st.columns([1, 1.4], gap="medium")
+            with left:
+                df_int = pd.DataFrame([{"intent": t(INTENT_LABELS.get(r["intent"], r["intent"])), "total": int(r["total"])} for r in stats])
+                charts.show(charts.hbar(df_int, "intent", "total", t("Messages")), height=180)
+            with right:
+                recent = team_db.recent_decisions(cid, 8) or []
+                st.dataframe(pd.DataFrame([{"time": ui.fmt_ago(r["created_at"]), "channel": t(agents_bridge.CHANNEL_LABELS.get(r["channel"], r["channel"])),
+                                            "message": r["message_text"], "intent": t(INTENT_LABELS.get(r["intent"], r["intent"])),
+                                            "to_owner": bool(r["escalated"])} for r in recent]),
+                             hide_index=True, width="stretch", height=230,
+                             column_config={"time": t("When"), "channel": t("Channel"), "message": st.column_config.TextColumn(t("Message"), width="large"),
+                                            "intent": t("Went to"), "to_owner": st.column_config.CheckboxColumn(t("To you"))})
+        else:
+            st.caption(t("No customer messages in the last 7 days yet."))
+        if open_cases:
+            st.page_link("app_pages/content_approval.py", label=t("{n} case(s) waiting for you", n=len(open_cases)),
+                         icon=":material/priority_high:")
 
 # ---------------- Agents (one simple row each) ----------------
 with st.container(key="card_agents"):
