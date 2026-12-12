@@ -6,6 +6,7 @@ import pandas as pd
 import streamlit as st
 
 import agents_bridge
+import team_db
 from data import data_loader
 from data.mock_data import CONTENT_STATUSES, CONTENT_TYPES, DEFAULT_AGENTS, now_iso
 from utils import project_dialogs, results, state, ui
@@ -18,7 +19,7 @@ ui.page_header(t("Content approval"), t("Review what the agents suggest before a
 
 
 def tell_main_agent(item: dict) -> None:
-    """Send the owner's decision to the Main Agent (it publishes, never the dashboard). No-op until it is connected."""
+    """The owner's decision. Contract v1.2 has no endpoint for it yet, so it stays saved in the project (see bridge)."""
     if cid := project["profile"].get("company_id"):
         agents_bridge.send_owner_decision(cid, item)
 
@@ -33,6 +34,42 @@ def decide(item: dict, status: str, text: str | None = None) -> None:
                   "Pending": "Moved back to pending"}[status]),
                ":material/check_circle:" if status in ("Approved", "Edited") else ":material/info:")
 
+
+# ---------------- Owner inbox: customer cases the Main Agent handed to you (mp.escalations) ----------------
+cid = project["profile"].get("company_id")
+cases = team_db.escalations(cid) if cid else None
+TRIGGERS = {"discount_request": "Asked for a discount", "order_confirmation": "Wants to order", "complaint": "Complaint",
+            "custom_size": "Custom size", "low_confidence": "The agent was not sure", "router_escalate": "Needs the owner",
+            "agent_error": "Agent error", "source_not_owner": "Marketing request from a customer", "agent_escalated": "Agent asked for you"}
+if cases:
+    with st.container(key="card_inbox"):
+        ui.section(t("Waiting for you · {n}", n=len(cases)), t("Customer messages the Main Agent handed to you"),
+                   icon_name="support_agent", tone="rose")
+        for case in cases:
+            eid = case["escalation_id"]
+            with st.container(key=f"case_{eid}", border=True):
+                c1, c2 = st.columns([4, 1.3], vertical_alignment="center")
+                c1.markdown(f"{ui.chips([TRIGGERS.get(case['trigger'], case['trigger'])])}"
+                            f"{ui.chips([agents_bridge.CHANNEL_LABELS.get(case['channel'], case['channel'])], gray=True)}"
+                            f"<span class='mp-meta'>{ui.fmt_ago(case['created_at'])}</span>", unsafe_allow_html=True)
+                c2.markdown(ui.badge({"open": "Pending", "in_progress": "Running"}.get(case["status"], "Pending")))
+                st.markdown(f"<div class='mp-text' dir='auto'>{ui.esc(case['message_text'])}</div>", unsafe_allow_html=True)
+                st.caption(f"{t('Why')}: {case['escalation_reason']}")
+                note = st.text_input(t("Your note (optional)"), value=case.get("owner_note") or "", key=f"note_{eid}",
+                                     placeholder=t("e.g. Called the customer, offered 5%"))
+                row = st.container(horizontal=True, gap="small")
+                if row.button(t("Mark as solved"), key=f"solve_{eid}", type="primary", icon=":material/task_alt:"):
+                    ok = team_db.update_escalation(cid, eid, "resolved", note)
+                    state.flash(t("Case solved ✓") if ok else t("Could not save to the database."),
+                                ":material/task_alt:" if ok else ":material/error:")
+                    st.rerun()
+                if case["status"] == "open" and row.button(t("I'm on it"), key=f"progress_{eid}", icon=":material/schedule:"):
+                    ok = team_db.update_escalation(cid, eid, "in_progress", note)
+                    state.flash(t("Marked as in progress") if ok else t("Could not save to the database."))
+                    st.rerun()
+
+st.markdown(f"<div class='mp-section' style='margin-top:.4rem'>{ui.icon('edit_note', 22)} {ui.esc(t('Content to approve'))}</div>",
+            unsafe_allow_html=True)
 
 # ---------------- Status tabs with counts ----------------
 counts = {s: sum(i["status"] == s for i in items) for s in CONTENT_STATUSES}
@@ -165,8 +202,7 @@ with st.expander(t("Add a suggestion manually"), icon=":material/add_comment:"):
                 st.error(t("Please write the text."))
 
 # ---------------- Ask an agent (agents_bridge.py, contract format) ----------------
-cid = project["profile"].get("company_id")
-CHOICES = list(agents_bridge.TEAM_TASKS) + ["customer_service", "main"]
+CHOICES = list(agents_bridge.TEAM_TASKS)
 
 
 def choice_label(c: str) -> str:
@@ -184,21 +220,11 @@ with st.expander(t("Ask an agent"), icon=":material/smart_toy:"):
                     f"{project_dialogs.strategy_chips(project['profile'])}", unsafe_allow_html=True)
         with st.form("ask_agent", border=False):
             choice = st.selectbox(t("What do you need?"), CHOICES, key="ask_agent_key", format_func=choice_label)
-            c1, c2 = st.columns([1, 2.5])
-            per_week = c1.number_input(t("Posts per week"), 1, 14, 5, help=t("For the weekly content plan."))
-            message = c2.text_input(t("Message (Customer Service / Main Agent)"),
-                                    placeholder=t("e.g. How much is the youth bedroom?"))
+            per_week = st.number_input(t("Posts per week"), 1, 14, 5, help=t("For the weekly content plan."))
             if st.form_submit_button(t("Send"), icon=":material/send:"):
-                if choice in agents_bridge.TEAM_TASKS:
-                    params = {"posts_per_week": int(per_week)} if choice in ("plan_content", "write_captions") else {}
-                    # the project's marketing goal + paid ads / organic go to the agents as context
-                    resp = agents_bridge.call_team_task(cid, choice, params,
-                                                        agents_bridge.strategy_context(project["profile"]))
-                elif message.strip():
-                    resp = agents_bridge.AGENT_FUNCTIONS[choice](cid, message.strip())
-                else:
-                    resp = None
-                    st.error(t("Please write the text."))
+                params = {"posts_per_week": int(per_week)} if choice in ("plan_content", "write_captions") else {}
+                # the project's marketing goal + paid ads / organic go to the agents as context
+                resp = agents_bridge.call_team_task(cid, choice, params, agents_bridge.strategy_context(project["profile"]))
                 if resp is not None:
                     added = agents_bridge.add_response_to_project(project, resp) if resp["status"] != "error" else 0
                     st.session_state["agent_result"] = resp
@@ -214,3 +240,58 @@ with st.expander(t("Ask an agent"), icon=":material/smart_toy:"):
                 st.success(f"{t(agents_bridge.AGENT_LABELS.get(resp['agent'], resp['agent']))}: {resp.get('reply', '')}",
                            icon=":material/task_alt:")
                 results.render(resp)
+
+
+# ---------------- Chat with the Main Agent (n8n webhook, contract §9; history kept in mp.messages) ----------------
+MODES = {"owner": "Ask as the owner", "customer": "Try it as a customer (test)"}
+with st.expander(t("Chat with the Main Agent"), icon=":material/forum:"):
+    if not cid:
+        st.info(t("Link this project to a company in Project setup → Team connections first."), icon=":material/link_off:")
+    elif not agents_bridge.main_agent_reachable():
+        st.info(t("The Main Agent is not running at {url}. Start it with docker compose (docs/HANDOFF_ROLE5.md).",
+                  url=agents_bridge.main_agent_url()), icon=":material/power_off:")
+    else:
+        mode = st.segmented_control(t("Mode"), list(MODES), format_func=lambda m: t(MODES[m]), default="owner",
+                                    required=True, key="chat_mode")
+        st.caption(t("Owner: marketing / SEO requests (channel dashboard). Customer test: questions as a customer would ask "
+                     "(channel test: not counted on the dashboard).") )
+        chat_key = f"chat_{project['id']}_{mode}"
+        chat = st.session_state.setdefault(chat_key, {"conversation_id": None, "messages": []})
+        if st.button(t("New conversation"), icon=":material/add_comment:", type="tertiary", key=f"newchat_{mode}"):
+            st.session_state[chat_key] = {"conversation_id": None, "messages": []}
+            st.rerun()
+        for m in chat["messages"]:
+            with st.chat_message("user" if m["role"] in ("owner", "customer") else "assistant"):
+                st.markdown(m["text"])
+                if m.get("meta"):
+                    st.caption(m["meta"])
+        prompt = st.chat_input(t("Write a message…"), key=f"chatin_{mode}")
+        if prompt:
+            channel, source = ("dashboard", "owner") if mode == "owner" else ("test", "customer")
+            if not chat["conversation_id"]:
+                chat["conversation_id"] = team_db.start_conversation(cid, channel, source)  # None while the tables are missing
+            history = [{"role": "agent" if m["role"] == "agent" else m["role"], "text": m["text"]} for m in chat["messages"][-10:]]
+            role = "owner" if mode == "owner" else "customer"
+            chat["messages"].append({"role": role, "text": prompt})
+            with st.spinner(t("The Main Agent is thinking…")):
+                reply = agents_bridge.send_to_main_agent(cid, prompt, channel, source, chat["conversation_id"], history)
+            if not reply["ok"]:
+                chat["messages"].append({"role": "agent", "text": "⚠️ " + t(reply["error"])})
+            else:
+                bits = [t(agents_bridge.AGENT_LABELS.get(reply["agent"], "Main Agent")), reply.get("sub_intent") or ""]
+                if reply["escalated"]:
+                    bits.append(t("sent to the owner: {why}", why=reply.get("escalation_reason") or ""))
+                if reply.get("stub"):
+                    bits.append(t("this agent is still a test version (stub)"))
+                chat["messages"].append({"role": "agent", "text": reply["reply"], "meta": " · ".join(b for b in bits if b)})
+                if chat["conversation_id"]:
+                    team_db.add_message(cid, chat["conversation_id"], role, prompt)
+                    team_db.add_message(cid, chat["conversation_id"], "agent", reply["reply"], reply)
+                # a real (non-stub) marketing answer for the owner becomes a card to approve
+                if mode == "owner" and reply["agent"] == "marketing" and not reply["escalated"] and not reply.get("stub"):
+                    project["content"].append({"id": data_loader.next_id(project["content"]), "type": "Post",
+                                               "agent": "Marketing Agent", "channel": "Instagram", "text": reply["reply"],
+                                               "status": "Pending", "created_at": now_iso(), "source_ref": reply["request_id"]})
+                    state.save(t("{n} new suggestion(s) to review", n=1))
+            st.rerun()
+

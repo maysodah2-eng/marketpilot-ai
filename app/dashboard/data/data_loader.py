@@ -33,8 +33,9 @@ import pandas as pd
 
 from data import mock_data
 
-# When True and no project exists yet, the demo projects are created.
-USE_MOCK_DATA = True
+# The pilot store (real data): the test company of database/main_agent/init.sql + the team's Instagram posts file.
+PILOT = {"id": "lemon-furniture", "name": "LeMoN Furniture", "business_type": "Furniture store", "city": "Amman",
+         "company_id": "00000000-0000-4000-8000-000000000001"}
 
 DATA_DIR = Path(__file__).parent
 PROJECTS_DIR = DATA_DIR / "projects"
@@ -102,20 +103,28 @@ def _project_path(project_id: str) -> Path:
 # ---------------------------------------------------------------------------
 # Projects
 # ---------------------------------------------------------------------------
-def seed_demo_projects(overwrite: bool = False) -> None:
-    for project in mock_data.build_demo_projects():
-        if overwrite or not _project_path(project["id"]).exists():
-            _write_json(_project_path(project["id"]), project)
+def seed_pilot_project() -> str:
+    """Create the LeMoN Furniture pilot project if it is not there yet (no invented numbers: its performance comes
+    from the team's posts file and its agents / owner inbox from the database, through agents_bridge.sync_project)."""
+    for f in PROJECTS_DIR.glob("*.json"):
+        if (_read_json(f, {}) or {}).get("profile", {}).get("company_id") == PILOT["company_id"]:
+            return f.stem
+    project = mock_data.build_empty_project(PILOT["id"], PILOT["name"], PILOT["business_type"], PILOT["city"])
+    project["profile"].update(company_id=PILOT["company_id"],
+                              channels=[{"channel": "Instagram", "handle": "", "primary": True}])
+    project["meta"]["source"] = "pilot"
+    PROJECTS_DIR.mkdir(parents=True, exist_ok=True)
+    _write_json(_project_path(PILOT["id"]), project)
     if not get_active_project_id():
-        set_active_project_id(mock_data.build_demo_projects()[0]["id"])  # open the furniture demo first
+        set_active_project_id(PILOT["id"])
+    return PILOT["id"]
 
 
 def list_projects() -> list[dict]:
     """Short info about every saved project (newest first)."""
     PROJECTS_DIR.mkdir(parents=True, exist_ok=True)
     files = [f for f in PROJECTS_DIR.glob("*.json") if not f.name.startswith("_")]
-    if not files and USE_MOCK_DATA:
-        seed_demo_projects()
+    seed_pilot_project()  # the real pilot store is always available (it is only created once)
     if created := create_projects_from_database():
         set_active_project_id(created[0])
     files = [f for f in PROJECTS_DIR.glob("*.json") if not f.name.startswith("_")]
@@ -158,6 +167,19 @@ def ensure_schema(project: dict) -> dict:
     return project
 
 
+def drop_unused_channels(project: dict) -> bool:
+    """Remove Facebook / TikTok (not used by the team) from a project: its channel list, numbers and content cards.
+    Returns True if something was removed."""
+    unused = {c.lower() for c in mock_data.UNUSED_CHANNELS}
+    keep = lambda row: str(row.get("channel", "")).lower() not in unused  # noqa: E731
+    before = (len(project["profile"].get("channels", [])), len(project["performance"]), len(project["content"]))
+    project["profile"]["channels"] = [c for c in project["profile"].get("channels", []) if keep(c)]
+    project["performance"] = [r for r in project["performance"] if keep(r)]
+    project["content"] = [c for c in project["content"] if keep(c)]
+    # follower totals are kept per channel, so the remaining channels' numbers stay exactly as they were
+    return before != (len(project["profile"]["channels"]), len(project["performance"]), len(project["content"]))
+
+
 def load_project(project_id: str) -> dict:
     project = _read_json(_project_path(project_id))
     if project is None:
@@ -166,6 +188,8 @@ def load_project(project_id: str) -> dict:
     project = ensure_schema(project)
     changed = sync_team_files(project)
     changed += _agents_bridge().sync_project(project)  # database via agents_bridge.py, by company_id
+    if drop_unused_channels(project):
+        changed = list(changed) + ["unused channels removed"]
     if changed:
         save_project(project)
     return project
@@ -202,6 +226,10 @@ def create_projects_from_database() -> list[str]:
 
 def save_project(project: dict) -> None:
     project["meta"]["updated_at"] = mock_data.now_iso()
+    try:  # linked projects: the profile also goes to the database's business_profile (Role 5 table)
+        _agents_bridge().push_profile(project)
+    except Exception:  # noqa: BLE001 — the local save must always work
+        pass
     _write_json(_project_path(project["id"]), project)
 
 

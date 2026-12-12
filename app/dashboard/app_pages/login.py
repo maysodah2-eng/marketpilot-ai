@@ -163,6 +163,21 @@ def go_signup() -> None:
     st.session_state["auth_mode"] = "signup"
 
 
+@st.dialog(" ")
+def recover_dialog() -> None:
+    """Forgot your password? There is no e-mail sending yet, so we say so honestly and offer the two ways in."""
+    st.markdown(f"<div class='mp-auth-h' style='margin-top:0'>{ui.esc(t('Recover your account'))}</div>"
+                f"<p class='mp-auth-p'>{ui.esc(t('Password reset by e-mail will be turned on when MarketPilot goes live. For now, choose one of these:'))}</p>",
+                unsafe_allow_html=True)
+    st.markdown(f"<div class='mp-demo'>{ui.icon('science', 16)} <b>{ui.esc(t('Use the demo account'))}</b><br>"
+                f"{ui.esc(t('Email'))}: <code>{users.DEMO_EMAIL}</code> &nbsp; {ui.esc(t('Password'))}: <code>{users.DEMO_PASSWORD}</code></div>",
+                unsafe_allow_html=True)
+    st.write("")
+    if st.button(t("Create a new account"), type="primary", icon=":material/person_add:", width="stretch",
+                 key="recover_signup", on_click=go_signup):
+        st.rerun()
+
+
 with st.container(key="hero"):
     # ---------------- top row: brand + language switch ----------------
     brand_col, lang_col = st.columns([4, 1.4], vertical_alignment="center")
@@ -175,11 +190,11 @@ with st.container(key="hero"):
     # ---------------- headline, call-to-action, growth line ----------------
     with text_col:
         st.markdown(
-            f"<span class='mp-hero-eyebrow'>{ui.icon('auto_awesome', 15)} {ui.esc(t('Your AI marketing team'))}</span>"
             f"<div class='mp-hero-h'>{ui.esc(t('Grow your business with less effort'))}</div>"
             f"<p class='mp-hero-p'>{ui.esc(t('Plan content, follow your results and approve what the agents suggest — all in one place.'))}</p>",
             unsafe_allow_html=True)
-        st.button(t("Create a free account"), key="hero_cta", on_click=go_signup, icon=":material/arrow_outward:")
+        if st.button(t("Recover your account"), key="hero_cta", icon=":material/lock_reset:"):
+            recover_dialog()
         avatars = "".join(
             f"<span class='mp-g-av' style='left:{x}%;top:{y}%;--d:{0.9 + i * 0.45:.2f}s' title='{ui.esc(t(name))}'>{ui.icon(ic, 22)}</span>"
             for i, ((x, y), (ic, name)) in enumerate(zip(art.GROWTH_POINTS, AGENTS)))

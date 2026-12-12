@@ -3,14 +3,17 @@ AGENTS BRIDGE (جسر الوكلاء) — the ONE place where the dashboard talk
 =========================================================================================
 A clean interface over the official sources defined in the repo:
 
-  * Database: Supabase (PostgreSQL), see database/README.md and docs/contracts.md.
-              Read through Supabase's REST API with SUPABASE_URL + a key from .env.
+  * Database: the team's PostgreSQL, schema `mp` (team_db.py): companies, agent_logs, escalations (Role 2)
+              + business_profile, conversations, messages (Role 5). See docs/HANDOFF_ROLE5.md §4.
+              Supabase REST (SUPABASE_URL + key) is still read when it is set and Postgres is not.
               Every query is filtered by company_id (contract §5 rule 2).
   * Agents:   - Marketing + SEO: the team's package in Leen_Marketing_SEO/ (marketpilot.api.dispatch),
                 called in-process, or over HTTP if MARKETPILOT_AGENTS_URL points to its Flask server.
                 It speaks its own draft contract v0.1 (agent/task/params -> status ok/needs_human/error,
                 result); this file converts it to docs/contracts.md v1.1 (§2).
-              - Main Agent: the n8n webhook (N8N_MAIN_AGENT_WEBHOOK in .env).
+              - Main Agent (Mays): the n8n webhook POST /webhook/main-agent (N8N_MAIN_AGENT_WEBHOOK, default
+                http://localhost:5678/webhook/main-agent). It answers in contract §9 (reply, escalated, agent,
+                intent, sub_intent); send_to_main_agent() checks that shape.
               - Any agent: a Python function a teammate registers with register_agent().
   * Real data in the repo: Leen_Marketing_SEO/data/.../05_Marketing/6a_posts_last_6_months.csv
               (Instagram posts) -> dashboard numbers. Override with MARKETPILOT_POSTS_CSV.
@@ -44,10 +47,13 @@ from pathlib import Path
 from contextlib import contextmanager
 from typing import Callable
 
+import settings
+import team_db
+
 # ---------------------------------------------------------------------------
 # Contract constants (docs/contracts.md §6)
 # ---------------------------------------------------------------------------
-CHANNELS = ["whatsapp", "instagram", "web_chat", "dashboard"]
+CHANNELS = ["whatsapp", "instagram", "web_chat", "dashboard", "test"]
 SOURCES = ["customer", "owner"]
 INTENTS = ["customer_service", "marketing", "seo", "escalate", "other"]
 AGENT_KEYS = ["main", "customer_service", "marketing", "seo"]
@@ -87,22 +93,12 @@ def now_iso() -> str:
 # Settings (.env at the repo root; never committed)
 # ---------------------------------------------------------------------------
 def _repo_root() -> Path | None:
-    here = Path(__file__).resolve().parent
-    return next((p for p in (here, *here.parents) if (p / ".git").exists() or (p / ".env.example").exists()), None)
+    return settings.repo_root()
 
 
 def _env(name: str) -> str:
-    """Read a setting from the environment, else from the repo's .env file."""
-    if os.environ.get(name):
-        return os.environ[name]
-    root = _repo_root()
-    env_file = root / ".env" if root else None
-    if env_file and env_file.exists():
-        for line in env_file.read_text(encoding="utf-8").splitlines():
-            key, sep, value = line.partition("=")
-            if sep and key.strip() == name and not line.lstrip().startswith("#"):
-                return value.strip().strip('"').strip("'")
-    return ""
+    """A setting from the environment, else <repo>/.env, else n8n/main_agent/.env (settings.py)."""
+    return settings.env(name)
 
 
 def connection_status() -> dict:
@@ -110,8 +106,10 @@ def connection_status() -> dict:
     root = _repo_root()
     return {
         "schema": bool(root and (root / "database" / "schema.sql").exists()),
-        "database": bool(_env("SUPABASE_URL") and _db_key()),
-        "main_agent": bool(_env("N8N_MAIN_AGENT_WEBHOOK")) or "main" in _AGENTS,
+        "database": team_db.ok() or bool(_env("SUPABASE_URL") and _db_key()),
+        "database_info": team_db.status(),
+        "main_agent": main_agent_reachable() or "main" in _AGENTS,
+        "main_agent_url": main_agent_url(),
         "team_agents": team_agents_location(),
         "posts_csv": str(posts_csv_path() or ""),
         "llm": bool(_env("GROQ_API_KEY") and _env("GROQ_MODEL")),
@@ -160,10 +158,14 @@ def _num(value, default=0.0) -> float:
 
 
 def list_companies() -> list[dict]:
+    if team_db.ok():
+        return team_db.list_companies() or []
     return [c for c in (_select(TABLES["company"]) or []) if c.get("company_id")]
 
 
 def get_company(company_id: str) -> dict | None:
+    if team_db.ok():
+        return team_db.get_company(company_id)
     rows = _select(TABLES["company"], company_id)
     return rows[0] if rows else None
 
@@ -171,10 +173,14 @@ def get_company(company_id: str) -> dict | None:
 def project_from_company(company: dict) -> dict:
     """Dashboard profile fields from a business_profile row."""
     channels = company.get("channels") or ["web_chat"]
+    if channels and isinstance(channels[0], dict):  # mp.business_profile keeps the dashboard's own channel rows
+        channels = [c.get("channel") for c in channels if c.get("channel")]
     return {"name": company.get("name") or company.get("business_name") or "Company",
             "business_type": company.get("business_type") or "Services / Other",
             "city": company.get("city") or "", "country": company.get("country") or "Jordan",
             "currency": "JOD", "company_id": company["company_id"], "tone": company.get("tone") or "",
+            "marketing_goal": company.get("marketing_goal") or "", "paid_ads": bool(company.get("paid_ads")),
+            "ads_budget": company.get("ads_budget"),
             "description": company.get("description") or "",
             "channels": [{"channel": CHANNEL_LABELS.get(c, c), "handle": "", "primary": i == 0} for i, c in enumerate(channels)]}
 
@@ -195,12 +201,18 @@ def load_faqs(company_id: str) -> list[dict] | None:
     return _select(TABLES["faqs"], company_id)
 
 
-def load_escalations(company_id: str) -> list[dict] | None:
+def load_escalations(company_id: str, statuses: tuple = ("open", "in_progress")) -> list[dict] | None:
+    """Cases the Main Agent handed to the owner (mp.escalations, newest first, no test traffic)."""
+    if team_db.ok():
+        return team_db.escalations(company_id, statuses)
     return _select(TABLES["escalations"], company_id, order="created_at.desc")
 
 
-def load_agent_logs(company_id: str) -> list[dict] | None:
-    return _select(TABLES["agent_logs"], company_id, order="created_at.asc")
+def load_agent_logs(company_id: str, limit: int = 50) -> list[dict] | None:
+    """The Main Agent's last decisions (mp.agent_logs, newest first, no test traffic)."""
+    if team_db.ok():
+        return team_db.recent_decisions(company_id, limit)
+    return _select(TABLES["agent_logs"], company_id, order="created_at.desc")
 
 
 def load_performance(company_id: str) -> list[dict] | None:
@@ -457,15 +469,100 @@ def is_linked(agent: str) -> bool:
     if agent in ("marketing", "seo") and team_agents_location():
         return True
     # The Main Agent webhook routes to every agent (contract: only the Main Agent talks to the others)
-    return bool(_env("N8N_MAIN_AGENT_WEBHOOK"))
+    return main_agent_reachable()
+
+
+DEFAULT_MAIN_AGENT_URL = "http://localhost:5678/webhook/main-agent"  # docs/HANDOFF_ROLE5.md §3
+UI_REPLY_FIELDS = ("request_id", "conversation_id", "reply", "escalated", "escalation_reason", "agent", "intent", "sub_intent")
+_REACH: dict = {"at": 0.0, "url": "", "ok": False}
+
+
+def main_agent_url() -> str:
+    if url := _env("N8N_MAIN_AGENT_WEBHOOK"):
+        return url
+    if base := _env("N8N_BASE_URL"):
+        return base.rstrip("/") + "/webhook/main-agent"
+    return DEFAULT_MAIN_AGENT_URL
+
+
+def main_agent_reachable() -> bool:
+    """Is n8n listening at the webhook's address? (a quick socket check, cached 10 s; sends no message)"""
+    import socket
+    url = main_agent_url()
+    if _REACH["url"] == url and time.time() - _REACH["at"] < 10:
+        return _REACH["ok"]
+    parts = urllib.parse.urlparse(url)
+    try:
+        with socket.create_connection((parts.hostname, parts.port or (443 if parts.scheme == "https" else 80)), timeout=1.5):
+            reachable = True
+    except OSError:
+        reachable = False
+    _REACH.update(at=time.time(), url=url, ok=reachable)
+    return reachable
 
 
 def _post_webhook(payload: dict) -> dict:
-    req = urllib.request.Request(_env("N8N_MAIN_AGENT_WEBHOOK"), method="POST",
+    req = urllib.request.Request(main_agent_url(), method="POST",
                                  data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-                                 headers={"Content-Type": "application/json"})
+                                 headers={"Content-Type": "application/json; charset=utf-8"})
     with urllib.request.urlopen(req, timeout=60) as r:
         return json.loads(r.read().decode("utf-8"))
+
+
+def validate_ui_reply(resp: dict) -> list[str]:
+    """Problems with a Main Agent reply (contract §9). Empty list = OK."""
+    if not isinstance(resp, dict):
+        return ["response is not a JSON object"]
+    errors = [f"missing field: {k}" for k in UI_REPLY_FIELDS if k not in resp]
+    if resp.get("intent") not in INTENTS:
+        errors.append(f"unknown intent: {resp.get('intent')}")
+    if resp.get("agent") not in (None, "customer_service", "marketing", "seo"):
+        errors.append(f"unknown agent: {resp.get('agent')}")
+    if resp.get("escalated") and not resp.get("escalation_reason"):
+        errors.append("escalated=true needs escalation_reason")
+    return errors
+
+
+def send_to_main_agent(company_id: str, message: str, channel: str = "dashboard", source: str = "owner",
+                       conversation_id: str | None = None, history: list | None = None,
+                       attachments: list | None = None) -> dict:
+    """POST /webhook/main-agent with the request of HANDOFF_ROLE5.md §3. Never raises.
+    Returns the contract §9 reply + "ok" (bool), "stub" (the agent is still a stub) and "error" (text) when it failed."""
+    if source == "owner" and channel not in ("dashboard", "test"):
+        return {"ok": False, "error": "source=owner is only allowed from the dashboard (contract §5 rule 11)"}
+    payload = {"request_id": str(uuid.uuid4()), "company_id": company_id, "channel": channel, "source": source,
+               "message": message, "attachments": attachments or [], "history": history or []}
+    if conversation_id:
+        payload["conversation_id"] = conversation_id
+    try:
+        resp = _post_webhook(payload)
+    except urllib.error.HTTPError as err:
+        try:
+            details = json.loads(err.read().decode("utf-8")).get("details") or []
+        except Exception:  # noqa: BLE001
+            details = []
+        if err.code == 404:  # n8n answers 404 when the webhook's workflow is not imported/active
+            return {"ok": False, "error": "n8n is running, but the Main Agent workflow is not active yet (HTTP 404)"}
+        return {"ok": False, "error": f"HTTP {err.code}" + (": " + "; ".join(map(str, details)) if details else "")}
+    except Exception as err:  # noqa: BLE001 — n8n off, timeout, bad JSON
+        return {"ok": False, "error": "The Main Agent did not answer (is n8n running and the workflow active?)"}
+    if isinstance(resp, list) and len(resp) == 1:  # some n8n "respond" nodes wrap the object in a list
+        resp = resp[0]
+    problems = validate_ui_reply(resp)
+    if problems:
+        return {"ok": False, "error": "Invalid Main Agent reply: " + "; ".join(problems)}
+    return resp | {"ok": True, "stub": str(resp.get("reply") or "").lstrip().startswith("[STUB]")}
+
+
+def _ui_reply_to_output(request: dict, reply: dict, agent: str) -> dict:
+    """Contract §9 (what the webhook returns) -> contract §2 (what the dashboard's cards understand)."""
+    if not reply.get("ok"):
+        return _error_response(request, agent, reply.get("error") or "Error")
+    return {"request_id": reply.get("request_id") or request["request_id"], "agent": reply.get("agent") or "main",
+            "status": "escalated" if reply.get("escalated") else "success", "reply": reply.get("reply") or "",
+            "escalate": bool(reply.get("escalated")), "escalation_reason": reply.get("escalation_reason"),
+            "confidence": None, "data": {"intent": reply.get("intent"), "sub_intent": reply.get("sub_intent"),
+                                          "stub": reply.get("stub", False)}, "sources": []}
 
 
 def run_agent(agent: str, request: dict) -> dict:
@@ -473,8 +570,12 @@ def run_agent(agent: str, request: dict) -> dict:
     try:
         if agent in _AGENTS:
             resp = _AGENTS[agent](request)
-        elif _env("N8N_MAIN_AGENT_WEBHOOK"):
-            resp = _post_webhook(request)  # the Main Agent routes by `intent`
+        elif main_agent_reachable():  # the Main Agent decides the agent itself (its Router), §9 reply
+            reply = send_to_main_agent(request["company_id"], request["message"], request["channel"], request["source"],
+                                       request.get("conversation_id"), request.get("history"), request.get("attachments"))
+            resp = _ui_reply_to_output(request, reply, agent)
+            if resp["status"] == "error":
+                return resp
         else:
             return _error_response(request, agent, WAITING_AGENT)
     except Exception as err:  # noqa: BLE001 — any failure becomes a contract error (§5 rule 7)
@@ -518,14 +619,10 @@ AGENT_FUNCTIONS = {"main": ask_main_agent, "marketing": run_marketing,
 
 
 def send_owner_decision(company_id: str, item: dict) -> bool:
-    """Tell the Main Agent what the owner decided (it publishes / sends, never the dashboard).
-    Returns False when the Main Agent is not connected yet (the decision stays saved in the app)."""
-    if not item.get("source_ref") or not is_linked("main"):
-        return False
-    decision = {"type": "owner_decision", "request_id": item["source_ref"].split("#")[0],
-                "decision": item["status"].lower(), "final_text": item["text"], "channel": item.get("channel")}
-    resp = ask_main_agent(company_id, item["text"], intent="escalate", attachments=[decision])
-    return resp["status"] != "error"
+    """Approved / edited / rejected content. Contract v1.2 has no endpoint for this yet (only the Main Agent may
+    publish, §5 rule 6), so nothing is sent: the decision stays in the project. Sending it to /webhook/main-agent
+    would be routed as a new owner message, so we do not. Returns False until the team adds the endpoint."""
+    return False
 
 
 # ---------------------------------------------------------------------------
@@ -563,22 +660,28 @@ def output_to_suggestions(resp: dict) -> list[dict]:
 
 
 def agent_status(company_id: str | None) -> list[dict]:
-    """One row per agent, from agent_logs when the database is connected (no invented numbers)."""
-    logs = (load_agent_logs(company_id) if company_id else None) or []
+    """One row per agent, from mp.agent_logs when the database is connected (no invented numbers)."""
+    activity = {r["agent"]: r for r in ((team_db.agent_activity(company_id) if company_id else None) or [])}
+    decisions = (team_db.recent_decisions(company_id, 1) if company_id else None) or []
+    stats = (team_db.intent_stats(company_id, 3650) if company_id else None) or []
     rows = []
     for key in AGENT_KEYS:
-        mine = [g for g in logs if g.get("agent") in (key, f"agent_{key}")]
-        last = mine[-1] if mine else None
-        if last and last.get("status") == "error":
-            status, task = "Error", last.get("escalation_reason") or "Error"
+        if key == "main":
+            last = {"created_at": decisions[0]["created_at"], "agent_status": "success"} if decisions else None
+            runs = int(sum(r["total"] for r in stats))
+        else:
+            last = activity.get(key)
+            runs = int(last["runs"]) if last else 0
+        if last and last.get("agent_status") == "error":
+            status, task = "Error", "Error"
         elif is_linked(key):
-            status, task = ("Running" if last else "Idle"), (last.get("status") if last else "—")
-        elif last:  # it has run (e.g. inside n8n), but is not linked from this computer
-            status, task = "Idle", last.get("status") or "—"
+            status, task = ("Running" if last else "Idle"), (last.get("sub_intent") or "—") if last else "—"
+        elif last:  # it ran inside n8n, but n8n is not reachable from this computer now
+            status, task = "Idle", last.get("sub_intent") or "—"
         else:
             status, task = "Offline", WAITING_AGENT
         rows.append({"agent": AGENT_LABELS[key], "key": key, "role": AGENT_ROLES[key], "status": status,
-                     "last_run": last.get("created_at") if last else None, "last_task": task, "tasks_done": len(mine)})
+                     "last_run": last.get("created_at") if last else None, "last_task": task, "tasks_done": runs})
     return rows
 
 
@@ -602,8 +705,9 @@ def sync_project(project: dict) -> list[str]:
         project["agents"] = agents
         changes.append("agents")
     seen = meta.setdefault("db_seen", {})
-    db = connection_status()["database"]
-    for key, rows in (("items", load_products(cid) if db else None), ("performance", load_performance(cid))):
+    db = team_db.ok() or bool(_env("SUPABASE_URL") and _db_key())
+    products = load_products(cid) if (db and not team_db.ok()) else None  # no products table in mp yet (Role 3)
+    for key, rows in (("items", products), ("performance", load_performance(cid))):
         if rows is None:
             missing.append(key)
             continue
@@ -611,21 +715,44 @@ def sync_project(project: dict) -> list[str]:
         if seen.get(key) != fingerprint:
             project[key], seen[key] = rows, fingerprint
             changes.append(key)
-    known = {c.get("source_ref") for c in project["content"]}
-    next_id = max((int(c.get("id") or 0) for c in project["content"]), default=0) + 1
-    for esc in load_escalations(cid) or []:
-        resp = esc.get("response") if isinstance(esc.get("response"), dict) else None
-        for card in output_to_suggestions(resp) if resp else []:
-            if card["source_ref"] not in known:
-                project["content"].append(card | {"id": next_id})
-                known.add(card["source_ref"])
-                next_id += 1
-                changes.append("content") if "content" not in changes else None
+    # (open escalations are shown as the owner's inbox on Content approval, read live from mp.escalations)
     if project["performance"] and not any(r.get("total_followers") for r in project["performance"]):
         missing.append("followers")  # the posts file has no follower numbers
     meta["bridge"], meta["missing"] = ("ok" if db else "waiting_db"), missing
     meta["performance_source"] = "posts_csv" if "performance" not in missing else None
     return changes
+
+
+def push_profile(project: dict) -> bool:
+    """Copy the project's profile (name, type, city, channels, tone, marketing goal, paid ads...) to mp.business_profile,
+    where the agents read the business facts (contract §5 rule 3). Only when it changed. False = not sent."""
+    profile, cid = project["profile"], project["profile"].get("company_id")
+    if not (cid and team_db.is_uuid(cid) and team_db.has("business_profile")):
+        return False
+    fields = {k: profile.get(k) for k in ("name", "business_type", "description", "city", "country", "tone", "channels",
+                                          "open_days", "open_time", "close_time", "marketing_goal", "paid_ads", "ads_budget")}
+    fingerprint = hashlib.sha1(json.dumps(fields, sort_keys=True, default=str).encode()).hexdigest()
+    if project["meta"].get("profile_pushed") == fingerprint:
+        return True
+    if team_db.save_business_profile(cid, fields):
+        project["meta"]["profile_pushed"] = fingerprint
+        return True
+    return False
+
+
+def register_project(project: dict) -> str | None:
+    """Give a local project its own company_id in the database (mp.companies + mp.business_profile)."""
+    if not team_db.ok():
+        return None
+    cid = project["profile"].get("company_id")
+    if not team_db.is_uuid(cid):
+        cid = str(uuid.uuid4())
+    if not team_db.ensure_company(cid, project["profile"].get("name") or "Company"):
+        return None
+    project["profile"]["company_id"] = cid
+    project["meta"].pop("profile_pushed", None)
+    push_profile(project)
+    return cid
 
 
 def add_response_to_project(project: dict, resp: dict) -> int:

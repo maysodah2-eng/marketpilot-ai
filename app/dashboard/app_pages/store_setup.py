@@ -120,35 +120,59 @@ with st.container(key="card_profile"):
                 state.save(t("Saved"))
                 st.rerun()
 
-# ====================================================== database connection (agents_bridge.py)
+# ====================================================== team connections (agents_bridge.py + team_db.py)
 conn = agents_bridge.connection_status()
-with st.expander(t("Team connections"), icon=":material/hub:", expanded=bool(profile.get("company_id"))):
-    for ok, label in ((bool(conn["team_agents"]), f"{t('Marketing & SEO agents')} · Leen_Marketing_SEO/"),
-                      (bool(conn["posts_csv"]), f"{t('Instagram posts file')} · 05_Marketing/6a_posts_last_6_months.csv"),
-                      (conn["llm"], f"{t('Captions')} · GROQ_API_KEY + GROQ_MODEL (.env)"),
-                      (conn["schema"], "database/schema.sql"), (conn["database"], "SUPABASE_URL + key (.env)"),
-                      (conn["main_agent"], "N8N_MAIN_AGENT_WEBHOOK (.env)")):
-        st.markdown(f":green[:material/check_circle:] `{label}`" if ok
-                    else f":gray[:material/radio_button_unchecked:] `{label}` — {t('not added yet')}")
-    if not conn["database"]:
-        st.info(t(agents_bridge.WAITING_DB), icon=":material/hourglass_empty:")
+db = conn["database_info"]
+cid = profile.get("company_id")
+with st.expander(t("Team connections"), icon=":material/hub:", expanded=bool(cid)):
+    checks = [
+        (db["ok"], t("Team database (PostgreSQL · schema mp)"), t(db["reason"])),
+        (bool(db["tables"].get("business_profile")), t("Dashboard tables (business_profile, conversations, messages)"),
+         "database/dashboard/001_role5_tables.sql"),
+        (conn["main_agent"], t("Main Agent (n8n webhook)"), conn["main_agent_url"]),
+        (bool(agents_bridge.settings.env("ANTHROPIC_API_KEY")), t("Main Agent's AI key"), "ANTHROPIC_API_KEY · n8n/main_agent/.env"),
+        (bool(conn["team_agents"]), t("Marketing & SEO agents"), "Leen_Marketing_SEO/"),
+        (bool(conn["posts_csv"]), t("Instagram posts file"), "05_Marketing/6a_posts_last_6_months.csv"),
+        (conn["llm"], t("Captions AI key"), "GROQ_API_KEY + GROQ_MODEL · .env"),
+    ]
+    for ok, label, detail in checks:
+        icon = ":green[:material/check_circle:]" if ok else ":gray[:material/radio_button_unchecked:]"
+        st.markdown(f"{icon} **{label}** · `{detail}`" + ("" if ok else f" — {t('not added yet')}"))
+    if db["ok"] and not db["tables"].get("business_profile"):
+        if st.button(t("Create the dashboard tables"), icon=":material/table_chart:",
+                     help=t("Runs database/dashboard/001_role5_tables.sql (safe: creates only what is missing).")):
+            done, msg = agents_bridge.team_db.create_role5_tables()
+            state.flash(t("Dashboard tables created") if done else f"{t('Could not create the tables')}: {msg}",
+                        ":material/table_chart:" if done else ":material/error:")
+            st.rerun()
+
     st.caption(t("Link the project with its company_id to use the team's data and agents."))
     companies = agents_bridge.list_companies()
     names = {c["company_id"]: agents_bridge.project_from_company(c)["name"] for c in companies}
     with st.form("link_company", border=False):
-        cur = profile.get("company_id") or ""
+        cur = cid or ""
         if companies:
-            ids = [""] + list(names)
+            ids = [""] + list(names) + ([cur] if cur and cur not in names else [])
             cid_in = st.selectbox(t("Linked company (company_id)"), ids, index=ids.index(cur) if cur in ids else 0,
-                                  format_func=lambda c: f"{names[c]} · {c[:8]}…" if c else t("Not linked"))
+                                  format_func=lambda c: f"{names.get(c, t('Not in the database yet'))} · {c[:8]}…" if c else t("Not linked"))
         else:
             cid_in = st.text_input(t("Linked company (company_id)"), value=cur, placeholder="uuid",
-                                   help=t("The company_id from the database. Leave empty for a local demo project."))
+                                   help=t("The company_id from the database. Leave empty for a local project."))
         if st.form_submit_button(t("Link & refresh"), icon=":material/sync:"):
             profile["company_id"] = cid_in.strip() or None
             project["meta"].pop("db_seen", None)  # read everything again
+            project["meta"].pop("profile_pushed", None)
             changes = agents_bridge.sync_project(project)
             state.save(t("Updated: {changes}", changes=", ".join(t(c) for c in changes) or "—"), ":material/sync:")
+            st.rerun()
+    if db["ok"] and (not cid or cid not in names):
+        if st.button(t("Register this project in the database"), icon=":material/add_business:",
+                     help=t("Adds it to mp.companies (+ business_profile) so the Main Agent can work for it.")):
+            new_cid = agents_bridge.register_project(project)
+            if new_cid:
+                state.save(t("Registered · company_id {cid}", cid=new_cid[:8] + "…"), ":material/add_business:")
+            else:
+                state.flash(t("Could not register the project."), ":material/error:")
             st.rerun()
 
 # ====================================================== advanced (folded away)
@@ -210,12 +234,9 @@ with st.expander(t("More project tools"), icon=":material/build:"):
             st.rerun()
         else:
             st.toast(t("No team files found in data/team/{pid}/", pid=project["id"]), icon=":material/folder_off:")
-    if c3.button(t("Restore the demo projects"), icon=":material/restart_alt:", width="stretch",
-                 help=t("Re-creates the furniture and café demo projects with fresh mock data.")):
-        data_loader.seed_demo_projects(overwrite=True)
-        if project["id"].startswith("demo-"):
-            state.switch_project(project["id"])
-        state.flash(t("Demo projects restored"))
+    if c3.button(t("Open the LeMoN pilot project"), icon=":material/storefront:", width="stretch",
+                 help=t("The pilot store with the team's real data (posts file + database).")):
+        state.switch_project(data_loader.seed_pilot_project())
         st.rerun()
 
     uploaded = st.file_uploader(t("Import a project JSON file"), type=["json"])
