@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "company_id": "synthetic_cafe_test",
+  "business_name": {"value":"Synthetic Cafe Test Fixture","status":"unverified","source":"Synthetic fixture only; not a real business","verified_at":null},
+  "industry": {"value":"Cafe","status":"unverified","source":"Synthetic fixture only; not a real business","verified_at":null},
+  "business_description": {"value":"Synthetic test profile for company-isolation checks","status":"unverified","source":"Synthetic fixture only; not a real business","verified_at":null},
+  "products_services": {"value":[{"category":"coffee","name":"sample coffee drink"},{"category":"espresso","name":"sample espresso drink"}],"status":"unverified","source":"Synthetic fixture only; not a real business","verified_at":null},
+  "country": {"value":null,"status":"unverified","source":null,"verified_at":null},
+  "target_market": {"value":null,"status":"unverified","source":null,"verified_at":null},
+  "language": {"value":"English","status":"unverified","source":"Synthetic fixture only; not a real business","verified_at":null},
+  "instagram_account": {"value":null,"status":"unverified","source":null,"verified_at":null},
+  "website_url": {"value":null,"status":"unverified","source":null,"verified_at":null},
+  "competitors": {"value":{"data_source":"competitors_json"},"status":"unverified","source":"Synthetic fixture only; candidate records are not real","verified_at":null},
+  "facts": {
+    "google_business_profile": {"value":false,"status":"unverified","source":"Synthetic fixture only","verified_at":null},
+    "has_website": {"value":false,"status":"unverified","source":"Synthetic fixture only","verified_at":null},
+    "opening_hours": {"value":null,"status":"unverified","source":"Synthetic fixture only","verified_at":null},
+    "address_confirmed": {"value":false,"status":"unverified","source":"Synthetic fixture only","verified_at":null},
+    "location_question_count": {"value":2,"status":"observed","source":"Synthetic FAQ fixture only","verified_at":null},
+    "primary_google_category": {"value":null,"status":"unverified","source":"Synthetic fixture only","verified_at":null},
+    "official_contact_number": {"value":null,"status":"unverified","source":"Synthetic fixture only","verified_at":null}
+  },
+  "data_sources": {
+    "posts_csv": {"path":"tests/fixtures/businesses/synthetic_cafe_test/posts.csv","status":"observed","source":"Synthetic test fixture only"},
+    "faq_topic_counts": {"path":"tests/fixtures/businesses/synthetic_cafe_test/faq_counts.json","status":"observed","source":"Synthetic test fixture only"},
+    "competitors_json": {"path":"tests/fixtures/businesses/synthetic_cafe_test/competitors.json","status":"unverified","source":"Synthetic test fixture only; not real competitors"}
+  },
+  "seo": {
+    "keywords": [
+      {"keyword":"coffee beans","type":"product","intent":"browse","source":"synthetic fixture","variants":["coffee","beans"],"recommendation_status":"unverified","recommendation_reason":"Synthetic test data only; not approved for real recommendations","faq_topics":["products"]},
+      {"keyword":"espresso","type":"product","intent":"browse","source":"synthetic fixture","variants":["espresso","expresso"],"recommendation_status":"unverified","recommendation_reason":"Synthetic test data only; not approved for real recommendations","faq_topics":["products"]},
+      {"keyword":"opening hours","type":"information","intent":"informational","source":"synthetic fixture","variants":["hours","opening hours"],"recommendation_status":"unverified","recommendation_reason":"Synthetic test data only; not approved for real recommendations","faq_topics":["hours"]}
+    ],
+    "local_hashtags":["#synthetic_cafe","#testonly"],
+    "generic_hashtags":["#sample","#fixture"],
+    "long_tail_categories":["sample coffee","test espresso"],
+    "long_tail_templates":[
+      {"kind":"local","template":"{category} sample","hold_reason":"Synthetic test data only; not approved for real recommendations"},
+      {"kind":"price","template":"sample price for {category}","hold_reason":"Synthetic test data only; not approved for real recommendations"}
+    ],
+    "competitor_relevance_terms":["coffee","cafe","espresso"],
+    "competitor_relevance_terms_evidence":{"status":"unverified","source":"Synthetic fixture only; not a real business","verified_at":null}
+  },
+  "presence_audit": {
+    "checklist":[
+      {"id":"verify_test_profile","priority":1,"fact_key":"google_business_profile","condition":"boolean_presence","variants":{"verified_false":{"title":"Confirm test profile listing status","status":"missing","owner_input_needed":true,"why":"Synthetic fixture only; no real listing was checked."},"verified_true":{"title":"Review test profile listing","status":"ready","owner_input_needed":true,"why":"Synthetic fixture only; no real listing was checked."},"unverified":{"title":"Verify the synthetic profile listing","status":"unknown","owner_input_needed":true,"why":"Synthetic fixture only; no real listing was checked."}}},
+      {"id":"confirm_test_hours","priority":2,"fact_key":"opening_hours","condition":"verified_fact","title_template":"Publish test business hours: {value}","status":"ready","unverified_status":"unknown","owner_input_needed":false,"unverified_owner_input_needed":true,"why":"Synthetic fixture only; no real hours were supplied."},
+      {"id":"verify_test_website","priority":3,"fact_key":"has_website","condition":"verified_fact","title":"Verify the synthetic website status","status":"ready","unverified_status":"unknown","owner_input_needed":true,"why":"Synthetic fixture only; no website was supplied."}
+    ]
+  },
+  "compatibility": {
+    "legacy_posts_path_override": false,
+    "allow_legacy_unscoped_context": false,
+    "legacy_global_search_console": false,
+    "legacy_competitor_output_alias": null,
+    "legacy_local_market_label": null
+  },
+  "search_console":{"enabled":false,"site_property":{"value":null,"status":"unverified","source":null,"verified_at":null},"credentials_ref":null}
+}
