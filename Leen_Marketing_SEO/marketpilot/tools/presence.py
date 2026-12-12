@@ -1,81 +1,105 @@
-"""Digital-presence checklist. Facts come from owner answers and the analysis doc; anything not known is 'unknown'."""
+"""Company-configured digital-presence checklist rendering."""
 
-OWNER = "owner answers"
-ANALYSIS = "analysis doc (not recomputed)"
-
-KNOWN_FACTS = {
-    "has_website": {"value": False, "source": f"{ANALYSIS}: bio link opens Google Maps"},
-    # Retain the team's reported value for traceability, but explicitly mark it unverified.
-    "google_business_profile": {"value": False, "verified": False, "verification_status": "unverified",
-                                "source": "team report (not checked on Google): the bio link is a map pin, not a business profile"},
-    "bio_link_pin": {"value": "31.887819, 35.911819", "source": "bio link on the Instagram page (coordinates pin)"},
-    "whatsapp_business": {"value": False, "source": f"{OWNER} (Q8)"},
-    "opening_hours": {"value": "Sat-Thu 11:00-21:00, Fri 14:00-20:00", "source": f"{OWNER} (Q18)"},
-    "address_confirmed": {"value": False, "source": f"{ANALYSIS}: two different map links; owner Q18 still open"},
-    "location_question_count": {"value": 334, "source": "faq_full.csv: 127 DMs + 207 comments ask where the store is (the analysis doc says 172, an older count)"},
-}
+from marketpilot.profiles import load_profile
 
 
-def digital_presence_audit(location_question_count=None):
+def _display(value):
+    if value is None:
+        return ""
+    if isinstance(value, dict) and {"lat", "lng"}.issubset(value):
+        return f"{value['lat']}, {value['lng']}"
+    if isinstance(value, list):
+        return ", ".join(_display(item) for item in value)
+    return str(value)
+
+
+def _facts_for(profile):
+    result = {}
+    for name, evidence in profile.facts.items():
+        result[name] = {
+            "value": evidence.value,
+            "source": evidence.source,
+            "verified": evidence.status == "verified",
+            "verification_status": evidence.status,
+        }
+    return result
+
+
+def _condition_state(condition, evidence):
+    if condition == "boolean_presence":
+        if evidence.status != "verified" or not isinstance(evidence.value, bool):
+            return "unverified"
+        return "verified_true" if evidence.value else "verified_false"
+    if condition == "owner_confirmation" and evidence.status == "verified" and isinstance(evidence.value, bool):
+        return "verified_true" if evidence.value else "verified_false"
+    if condition in {"verified_fact", "owner_confirmation"}:
+        return "verified" if evidence.status == "verified" else "unverified"
+    return "default"
+
+
+def digital_presence_audit(location_question_count=None, profile=None):
+    """Render the selected company's local audit from its profile facts and checklist."""
     if location_question_count is not None and (isinstance(location_question_count, bool)
             or not isinstance(location_question_count, int) or location_question_count < 0):
         raise ValueError("location_question_count must be a non-negative integer or None")
-    facts = {k: dict(v) for k, v in KNOWN_FACTS.items()}
+    profile = load_profile() if profile is None else profile
+    facts = _facts_for(profile)
     if location_question_count is not None:
-        facts["location_question_count"] = {"value": location_question_count, "source": "Customer Service agent (context)"}
-    loc_n = facts["location_question_count"]["value"]
-    gbp = facts["google_business_profile"]
-    if gbp.get("verified") is True and gbp.get("value") is False:
-        gbp_status = "missing"
-        gbp_title = "Create and verify a Google Business Profile for the store"
-        gbp_why = "The profile was checked and confirmed missing; verification still needs the owner."
-    elif gbp.get("verified") is True and gbp.get("value") is True:
-        gbp_status = "ready"
-        gbp_title = "Review the existing Google Business Profile"
-        gbp_why = "The existing profile was verified; review its details with the owner."
-    else:
-        gbp_status = "unknown"
-        gbp_title = "Verify whether a Google Business Profile already exists"
-        gbp_why = "The available team report was not checked on Google; confirm the current status before creating or changing a listing."
+        facts["location_question_count"] = {
+            "value": location_question_count,
+            "source": "Customer Service agent (context)",
+            "verified": False,
+            "verification_status": "observed",
+        }
+    location_count = facts.get("location_question_count", {}).get("value")
+    render_values = {key: _display(item.get("value")) for key, item in facts.items()}
+    render_values["location_question_count"] = "unknown" if location_count is None else str(location_count)
+    render_values["bio_link_pin"] = _display(facts.get("bio_link_pin", {}).get("value"))
 
-    items = [
-        {"id": "create_gbp", "title": gbp_title,
-         "status": gbp_status, "priority": 1, "owner_input_needed": True,
-         "why": gbp_why, "source": gbp["source"]},
-        {"id": "confirm_address_pin", "title": f"Confirm that the pin in the bio link ({facts['bio_link_pin']['value']}) is the real store entrance, and settle the second map link",
-         "status": "needs_owner", "priority": 1, "owner_input_needed": True,
-         "why": f"'Where are you?' is asked {loc_n} times, so a wrong pin hurts directly.", "source": facts["address_confirmed"]["source"]},
-        {"id": "publish_hours", "title": f"Publish opening hours: {facts['opening_hours']['value']}",
-         "status": "ready", "priority": 1, "owner_input_needed": False,
-         "why": "Confirmed by the owner; only needs to be entered on the profile.", "source": facts["opening_hours"]["source"]},
-        {"id": "official_contact", "title": "Choose one official contact number to show publicly",
-         "status": "needs_owner", "priority": 2, "owner_input_needed": True,
-         "why": "There is no WhatsApp Business; customers mention a phone number in comments.", "source": facts["whatsapp_business"]["source"]},
-        {"id": "primary_category", "title": "Set the primary category to a furniture store and add sub-categories",
-         "status": "unknown", "priority": 2, "owner_input_needed": False,
-         "why": "Category drives which searches the profile can appear in.", "source": "Google Business Profile guidelines"},
-        {"id": "real_photos", "title": "Upload photos of real delivered work only",
-         "status": "missing", "priority": 2, "owner_input_needed": True,
-         "why": "Some Highlights (desks, chairs, TV units) look like inspiration images, not the store's work.", "source": ANALYSIS},
-        {"id": "review_policy", "title": "Agree who replies to reviews, and the tone",
-         "status": "needs_owner", "priority": 2, "owner_input_needed": True,
-         "why": "Negative comments are hurting the store's image (business case).", "source": "business case"},
-        {"id": "bio_link", "title": "Keep the Maps link in the bio until a website exists",
-         "status": "ready", "priority": 3, "owner_input_needed": False,
-         "why": "It gets 864 clicks in 30 days and currently points to a raw coordinates pin.", "source": ANALYSIS},
-        {"id": "services_list", "title": "List the product categories and the tailor-made service on the profile",
-         "status": "missing", "priority": 3, "owner_input_needed": False,
-         "why": "Use the category keywords from keyword_research.", "source": "keyword_research"},
-        {"id": "website_plan", "title": "Decide on a simple website (cost was the barrier)",
-         "status": "needs_owner", "priority": 3, "owner_input_needed": True,
-         "why": "No website today; the owner is interested in search visibility later.", "source": facts["has_website"]["source"]},
-    ]
+    items = []
+    for configured in profile.presence_audit["checklist"]:
+        item = {key: value for key, value in configured.items()
+                if key not in {"fact_key", "source_fact", "condition", "variants", "title_template", "why_template",
+                               "unverified_status", "unverified_owner_input_needed"}}
+        fact_key = configured.get("fact_key")
+        evidence = profile.facts.get(fact_key) if fact_key else None
+        state = _condition_state(configured.get("condition", "static"), evidence) if evidence else "default"
+        variant = configured.get("variants", {}).get(state, {})
+        item.update(variant)
+        values = dict(render_values)
+        if evidence is not None:
+            values["value"] = _display(evidence.value)
+            values["source"] = evidence.source or "Source not recorded"
+        title_template = variant.get("title_template", configured.get("title_template"))
+        why_template = variant.get("why_template", configured.get("why_template"))
+        if title_template:
+            item["title"] = title_template.format(**values)
+        elif "title" in configured:
+            item["title"] = configured["title"].format(**values)
+        if why_template:
+            item["why"] = why_template.format(**values)
+        elif "why" in configured:
+            item["why"] = configured["why"].format(**values)
+        if state == "unverified" and configured.get("condition") == "verified_fact":
+            item["status"] = configured.get("unverified_status", "unknown")
+            item["owner_input_needed"] = configured.get("unverified_owner_input_needed", True)
+        source_fact = configured.get("source_fact", fact_key)
+        if source_fact and source_fact in profile.facts:
+            item["source"] = profile.facts[source_fact].source
+        elif configured.get("source") is not None:
+            item["source"] = configured["source"]
+        if "title" not in item or "status" not in item or "why" not in item:
+            raise ValueError(f"presence checklist item '{configured.get('id')}' is incomplete")
+        items.append(item)
+
+    items.sort(key=lambda row: row["priority"])
     counts = {}
-    for it in items:
-        counts[it["status"]] = counts.get(it["status"], 0) + 1
+    for item in items:
+        counts[item["status"]] = counts.get(item["status"], 0) + 1
     return {
+        "company_id": profile.company_id,
         "facts": facts,
-        "checklist": sorted(items, key=lambda i: i["priority"]),
+        "checklist": items,
         "summary": {"items": len(items), "by_status": counts,
-                    "top_actions": [i["id"] for i in items if i["priority"] == 1]},
+                    "top_actions": [item["id"] for item in items if item["priority"] == 1]},
     }

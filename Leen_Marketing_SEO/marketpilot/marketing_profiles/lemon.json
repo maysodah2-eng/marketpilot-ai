@@ -1,0 +1,690 @@
+{
+  "schema_version": 1,
+  "company_id": "lemon",
+  "test_only": false,
+  "business_name": "LeMoN",
+  "language": "Arabic",
+  "tone": "لهجة أردنية محكية وطبيعية، لا بالفصحى الرسمية",
+  "system_prompt": "أنت كاتب محتوى لمحل أثاث أردني اسمه LeMoN على إنستغرام. اكتب كابشنًا قصيرًا من سطرين إلى أربعة أسطر بلهجة أردنية محكية وطبيعية، لا بالفصحى الرسمية.\nقواعد صارمة:\n- استخدم فقط المعلومات المكتوبة في قسم \"المعلومات المسموحة\". لا تخترع أي معلومة.\n- لا تكتب أي رقم أو سعر إلا إذا كان مكتوباً حرفياً في المعلومات المسموحة.\n- لا تذكر التقسيط ولا الخصومات ولا مواعيد التسليم ولا عدد الأيام ولا توفر البضاعة ولا التوصيل المجاني.\n- لا تقل إننا الأرخص أو الأفضل.\n- لا تدّعِ أن العملاء يسألون عن موضوع كثيراً أو أنه أكثر سؤال/طلب إلا إذا ورد هذا العدد أو الترتيب صراحة في البيانات المسموحة.\n- اختم بدعوة تواصل فقط مثل \"راسلونا على الخاص\"؛ لا تعد بالرد أو بتوقيت الرد أو بخدمة غير مؤكدة.\n- نوّع الافتتاحية وترتيب الجمل، واستخدم تعبيرات أردنية بسيطة مثل \"عنا\" و\"إذا حابين\" عندما تلائم السياق.\n- ابتعد عن وصف الجودة أو الراحة أو الخامات أو الميزات إلا إذا وردت حرفيًا ضمن المعلومات المسموحة.\n- اكتب الكابشن فقط، بدون عنوان ولا شرح ولا اقتباس.",
+  "goals": [
+    "sales",
+    "followers",
+    "fast_replies"
+  ],
+  "uses_paid_ads": false,
+  "prices": [
+    {
+      "category": "wardrobe",
+      "variant": "ستاندر",
+      "size": "240×240 سم",
+      "price_type": "fixed",
+      "min_jod": 450,
+      "max_jod": 450
+    },
+    {
+      "category": "corner_sofa",
+      "variant": "ستاندر",
+      "size": "5.5 أو 6 متر",
+      "price_type": "depends",
+      "min_jod": null,
+      "max_jod": null
+    },
+    {
+      "category": "bed",
+      "variant": "كينج",
+      "size": null,
+      "price_type": "range",
+      "min_jod": 250,
+      "max_jod": 400
+    },
+    {
+      "category": "bed",
+      "variant": "مفرد ونص",
+      "size": null,
+      "price_type": "range",
+      "min_jod": 165,
+      "max_jod": 300
+    },
+    {
+      "category": "bed",
+      "variant": "مفرد",
+      "size": null,
+      "price_type": "range",
+      "min_jod": 125,
+      "max_jod": 200
+    }
+  ],
+  "topics": {
+    "warranty": {
+      "angle": "Warranty: 4 years for bedrooms, 3 years for sofas, dining tables and corners (durations only)",
+      "needs_owner_check": false,
+      "check_reason": null,
+      "source": "policy 'warranty' (owner confirmed)",
+      "required_terms": [
+        "كفال|مكفول"
+      ]
+    },
+    "tailor_made": {
+      "angle": "Made to your measurements (which products can be custom-made is still being confirmed)",
+      "needs_owner_check": true,
+      "check_reason": "Policy text says 'all our work is tailor-made' in one place and 'most' in another; the owner must say which products can be custom-made",
+      "source": "policies 'returns' and 'stock'; open question 2",
+      "required_terms": []
+    },
+    "delivery_area": {
+      "angle": "We deliver inside Jordan only (no shipping abroad)",
+      "needs_owner_check": false,
+      "check_reason": null,
+      "source": "policy 'delivery_outside_jordan' (owner confirmed)",
+      "required_terms": [
+        "الاردن"
+      ]
+    },
+    "delivery_fees": {
+      "angle": "Delivery fees by governorate: Zarqa 20, Aqaba 120, other governorates 60 JOD",
+      "needs_owner_check": true,
+      "check_reason": "The Amman fee and installation details are not confirmed; unclear if fees vary by product",
+      "source": "policy 'delivery_fees'",
+      "required_terms": [
+        "توصيل"
+      ]
+    },
+    "payment_methods": {
+      "angle": "Pay by cash or CliQ (the deposit depends on the order value)",
+      "needs_owner_check": false,
+      "check_reason": null,
+      "source": "policy 'payment' (owner confirmed)",
+      "required_terms": [
+        "كاش|كليك|cliq|نقد"
+      ]
+    },
+    "standard_sizes": {
+      "angle": "Standard sizes: wardrobe 240x240 cm, corner sofa 5.5 or 6 m",
+      "needs_owner_check": false,
+      "check_reason": null,
+      "source": "price_rules (owner confirmed)",
+      "required_terms": [
+        "خزانه|دولاب|wardrobe|كورنر|corner|(?:ال)?زاويه|ركن"
+      ]
+    },
+    "mattress_note": {
+      "angle": "Beds are sold without mattresses",
+      "needs_owner_check": false,
+      "check_reason": null,
+      "source": "policy 'mattress' (owner confirmed)",
+      "required_terms": [
+        "فرش|مرتب"
+      ]
+    },
+    "price_range": {
+      "angle": "Confirmed prices only: the standard wardrobe and the bed ranges",
+      "needs_owner_check": true,
+      "check_reason": "Only 5 price rules are owner-confirmed, and the owner has not decided whether prices may appear in public posts",
+      "source": "price_rules (owner_confirmed = true)",
+      "required_terms": []
+    },
+    "black_friday": {
+      "angle": "Black Friday offers on tailor-made and ready-made items",
+      "needs_owner_check": true,
+      "check_reason": "A public offer needs the owner's explicit approval (discount requests are handled by an employee)",
+      "source": "season calendar",
+      "required_terms": [
+        "عروض|عرض"
+      ]
+    },
+    "wedding_season": {
+      "angle": "Furnishing the bride's bedroom before the wedding",
+      "needs_owner_check": false,
+      "check_reason": null,
+      "source": "season calendar",
+      "required_terms": []
+    },
+    "new_year": {
+      "angle": "Bedrooms for 2027 brides",
+      "needs_owner_check": false,
+      "check_reason": null,
+      "source": "season calendar",
+      "required_terms": []
+    },
+    "ramadan_prep": {
+      "angle": "Get the dining table and sofas ready before Ramadan",
+      "needs_owner_check": false,
+      "check_reason": null,
+      "source": "season calendar",
+      "required_terms": []
+    },
+    "ramadan": {
+      "angle": "Hosting at home: dining tables and sofas",
+      "needs_owner_check": false,
+      "check_reason": null,
+      "source": "season calendar",
+      "required_terms": []
+    },
+    "eid_fitr": {
+      "angle": "Refresh the home before Eid guests",
+      "needs_owner_check": false,
+      "check_reason": null,
+      "source": "season calendar",
+      "required_terms": []
+    },
+    "wedding_season_2027": {
+      "angle": "Furnishing the bride's bedroom before the wedding",
+      "needs_owner_check": false,
+      "check_reason": null,
+      "source": "season calendar",
+      "required_terms": []
+    },
+    "bubbles_bed": {
+      "angle": "Showcase: the 'bubbles' bed (inflated bouclé frame, wavy headboard)",
+      "needs_owner_check": false,
+      "check_reason": null,
+      "source": "highlights",
+      "required_terms": []
+    },
+    "glass_wardrobe": {
+      "angle": "Showcase: smoked-glass wardrobe with LED",
+      "needs_owner_check": false,
+      "check_reason": null,
+      "source": "highlights",
+      "required_terms": []
+    },
+    "boucle_corner": {
+      "angle": "Showcase: bouclé corner sofa",
+      "needs_owner_check": false,
+      "check_reason": null,
+      "source": "highlights",
+      "required_terms": []
+    },
+    "dressing_room": {
+      "angle": "Showcase: dressing room",
+      "needs_owner_check": false,
+      "check_reason": null,
+      "source": "highlights",
+      "required_terms": []
+    }
+  },
+  "topic_prices": {
+    "warranty": [],
+    "tailor_made": [],
+    "delivery_area": [],
+    "delivery_fees": [],
+    "payment_methods": [],
+    "standard_sizes": [],
+    "mattress_note": [],
+    "price_range": [
+      {
+        "category": "wardrobe",
+        "variant": "ستاندر",
+        "size": "240×240 سم",
+        "price_type": "fixed",
+        "min_jod": 450,
+        "max_jod": 450
+      },
+      {
+        "category": "corner_sofa",
+        "variant": "ستاندر",
+        "size": "5.5 أو 6 متر",
+        "price_type": "depends",
+        "min_jod": null,
+        "max_jod": null
+      },
+      {
+        "category": "bed",
+        "variant": "كينج",
+        "size": null,
+        "price_type": "range",
+        "min_jod": 250,
+        "max_jod": 400
+      },
+      {
+        "category": "bed",
+        "variant": "مفرد ونص",
+        "size": null,
+        "price_type": "range",
+        "min_jod": 165,
+        "max_jod": 300
+      },
+      {
+        "category": "bed",
+        "variant": "مفرد",
+        "size": null,
+        "price_type": "range",
+        "min_jod": 125,
+        "max_jod": 200
+      }
+    ],
+    "black_friday": [],
+    "wedding_season": [],
+    "new_year": [],
+    "ramadan_prep": [],
+    "ramadan": [],
+    "eid_fitr": [],
+    "wedding_season_2027": [],
+    "bubbles_bed": [],
+    "glass_wardrobe": [],
+    "boucle_corner": [],
+    "dressing_room": []
+  },
+  "topic_order": [
+    "warranty",
+    "tailor_made",
+    "delivery_area",
+    "delivery_fees",
+    "payment_methods",
+    "standard_sizes",
+    "mattress_note",
+    "price_range",
+    "black_friday",
+    "wedding_season",
+    "new_year",
+    "ramadan_prep",
+    "ramadan",
+    "eid_fitr",
+    "wedding_season_2027",
+    "bubbles_bed",
+    "glass_wardrobe",
+    "boucle_corner",
+    "dressing_room"
+  ],
+  "evergreen_keys": [
+    "warranty",
+    "delivery_area",
+    "payment_methods",
+    "standard_sizes",
+    "mattress_note",
+    "bubbles_bed",
+    "glass_wardrobe",
+    "boucle_corner",
+    "dressing_room",
+    "tailor_made"
+  ],
+  "question_map": {
+    "price": {
+      "topic_key": "price_range",
+      "blocked_reason": null
+    },
+    "warranty": {
+      "topic_key": "warranty",
+      "blocked_reason": null
+    },
+    "tailor": {
+      "topic_key": "tailor_made",
+      "blocked_reason": null
+    },
+    "delivery_abroad": {
+      "topic_key": "delivery_area",
+      "blocked_reason": null
+    },
+    "delivery_fees": {
+      "topic_key": "delivery_fees",
+      "blocked_reason": null
+    },
+    "payment": {
+      "topic_key": "payment_methods",
+      "blocked_reason": null
+    },
+    "sizes": {
+      "topic_key": "standard_sizes",
+      "blocked_reason": null
+    },
+    "mattress": {
+      "topic_key": "mattress_note",
+      "blocked_reason": null
+    },
+    "installments": {
+      "topic_key": null,
+      "blocked_reason": "Policy 'installments' (owner confirmed): there are no installments currently, so content must not promote them"
+    },
+    "delivery_time": {
+      "topic_key": null,
+      "blocked_reason": "Policy 'delivery_timing': the employee confirms timing; never state a number of days"
+    },
+    "availability": {
+      "topic_key": null,
+      "blocked_reason": "Policy 'stock': there is no stock list; an employee confirms availability"
+    },
+    "cleaning": {
+      "topic_key": null,
+      "blocked_reason": "No approved answer for cleaning and care yet"
+    },
+    "usd_price": {
+      "topic_key": null,
+      "blocked_reason": "No approved USD answer; prices are in JOD only (policy not confirmed)"
+    },
+    "installation": {
+      "topic_key": null,
+      "blocked_reason": "The installation price (5-10 JOD) is not owner-confirmed"
+    },
+    "upholstery": {
+      "topic_key": null,
+      "blocked_reason": "Upholstery service is not confirmed (conflicting DM replies)"
+    },
+    "wood_type": {
+      "topic_key": null,
+      "blocked_reason": "Wood type per product is not owner-confirmed"
+    },
+    "location": {
+      "topic_key": null,
+      "blocked_reason": "Address and map link are not confirmed (policy 'location')"
+    },
+    "discount": {
+      "topic_key": null,
+      "blocked_reason": "Discount requests are handled by an employee; no public discount rule is confirmed"
+    },
+    "order_status": {
+      "topic_key": null,
+      "blocked_reason": "Order status is handled by an employee"
+    }
+  },
+  "intent_aliases": {
+    "price_inquiry": "price",
+    "availability_inquiry": "availability",
+    "customization_request": "tailor",
+    "delivery_inquiry": "delivery_fees",
+    "payment_inquiry": "payment",
+    "store_information": "location",
+    "cleaning_care_inquiry": "cleaning",
+    "order_inquiry": "order_status"
+  },
+  "success_metrics": [
+    {
+      "goal": "followers",
+      "metric": "net new followers and reach per week",
+      "source_file": "05_Marketing/account_daily_90d.csv",
+      "data_available": true,
+      "note": "daily new-follower numbers exist for only 30 of the 90 days"
+    },
+    {
+      "goal": "sales",
+      "metric": "profile visits and bio-link (map) clicks per week",
+      "source_file": "05_Marketing/account_daily_90d.csv",
+      "data_available": true,
+      "note": "there is no order data, so these are proxies for sales, not sales"
+    },
+    {
+      "goal": "sales",
+      "metric": "price and purchase-intent DMs per week",
+      "source_file": "03_Customer_Messages (classified DMs)",
+      "data_available": true,
+      "note": "a proxy; the owner could also count real orders by hand each week"
+    },
+    {
+      "goal": "fast_replies",
+      "metric": "median reply time, day and night",
+      "source_file": "06_Baseline/baseline_4_weeks.csv",
+      "data_available": true,
+      "note": "measured by the Customer Service agent, not by this agent"
+    }
+  ],
+  "seasons": [
+    {
+      "key": "wedding_season",
+      "label": "Wedding season (summer)",
+      "start": "2026-06-01",
+      "end": "2026-09-30",
+      "content_hint": "Bride bedrooms and full-house furnishing"
+    },
+    {
+      "key": "black_friday",
+      "label": "Black Friday offers",
+      "start": "2026-11-20",
+      "end": "2026-12-01",
+      "content_hint": "Offers on tailor-made and ready-made items"
+    },
+    {
+      "key": "new_year",
+      "label": "New year / 2027 brides",
+      "start": "2026-12-20",
+      "end": "2027-01-05",
+      "content_hint": "Bedrooms for 2027 brides"
+    },
+    {
+      "key": "ramadan_prep",
+      "label": "Before Ramadan",
+      "start": "2027-01-15",
+      "end": "2027-02-07",
+      "content_hint": "Dining tables and sofas for guests"
+    },
+    {
+      "key": "ramadan",
+      "label": "Ramadan (approx.)",
+      "start": "2027-02-08",
+      "end": "2027-03-09",
+      "content_hint": "Dining tables and sofas for guests"
+    },
+    {
+      "key": "eid_fitr",
+      "label": "Eid al-Fitr (approx.)",
+      "start": "2027-03-10",
+      "end": "2027-03-14",
+      "content_hint": "Home refresh before guests"
+    },
+    {
+      "key": "wedding_season_2027",
+      "label": "Wedding season (summer)",
+      "start": "2027-06-01",
+      "end": "2027-09-30",
+      "content_hint": "Bride bedrooms and full-house furnishing"
+    }
+  ],
+  "weekday_labels": {
+    "0": "الاثنين",
+    "1": "الثلاثاء",
+    "2": "الأربعاء",
+    "3": "الخميس",
+    "4": "الجمعة",
+    "5": "السبت",
+    "6": "الأحد"
+  },
+  "post_formats": [
+    "Carousel",
+    "Image",
+    "Reel"
+  ],
+  "hashtags": {
+    "base_tags": [
+      "#عمان",
+      "#الاردن"
+    ],
+    "limit": 5
+  },
+  "seo_keywords": [
+    "غرف نوم",
+    "غرف شبابية",
+    "غرف فردية",
+    "سرير / تخت",
+    "مفرد ونص",
+    "كينج سايز",
+    "كورنر",
+    "طقم كنب",
+    "سفرة",
+    "خزانة",
+    "تسريحة / تواليت",
+    "دريسنج روم",
+    "مكتب / بيرو",
+    "كومدينا",
+    "مراية",
+    "ببلز",
+    "بوكليه",
+    "تيدي",
+    "تشسترفيلد",
+    "قزاز مدخن",
+    "كابيتونيه",
+    "Tv unit",
+    "غرف عرسان",
+    "تفصيل",
+    "توصيل",
+    "كفالة"
+  ],
+  "caption_validation": {
+    "min_length": 15,
+    "max_length": 700,
+    "min_arabic_ratio": 0.6,
+    "banned_claims": [
+      {
+        "pattern": "تقسيط|اقساط|فوايد|فوائد",
+        "reason": "mentions installments"
+      },
+      {
+        "pattern": "خصم|خصومات|تخفيض|تنزيل|تنزيلات",
+        "reason": "mentions discounts"
+      },
+      {
+        "pattern": "مجاني|مجانا|ببلاش",
+        "reason": "promises something free"
+      },
+      {
+        "pattern": "ارخص|افضل سعر|اقل سعر",
+        "reason": "claims the cheapest price"
+      },
+      {
+        "pattern": "متوفر|متوفره|جاهز للتسليم|استلام فوري|فورا|فوري",
+        "reason": "promises availability or instant delivery"
+      },
+      {
+        "pattern": "خلال\\s+(\\S+\\s+){0,2}(يوم|ايام|اسبوع|اسابيع|شهر)",
+        "reason": "states a delivery time"
+      },
+      {
+        "pattern": "باسرع وقت|اسرع وقت|بسرعه|وقت قياسي|بلمح|توصيل\\s+(سريع|فوري)|تسليم\\s+سريع|شحن\\s+سريع|يوصل\\s+سريع",
+        "reason": "promises speed"
+      },
+      {
+        "pattern": "نضمن|ضمان|مضمون",
+        "reason": "promises a guarantee"
+      },
+      {
+        "pattern": "بنرد|رح نرد|راح نرد|نرد عليك|نرد عليكم|منكون معك|منكون معكم|بنكون معك|بنكون معكم|جاهزين نسمعك|جاهزين نسمعكم",
+        "reason": "promises an unverified customer response"
+      },
+      {
+        "pattern": "الافضل|احسن|اجود|اعلى جوده|رقم 1|رقم واحد",
+        "reason": "claims to be the best"
+      }
+    ],
+    "unsupported_fact_claims": [
+      {
+        "pattern": "جوده|متين|مقاوم|ضد الماء|ضد الخدش|خشب|جلد|مخمل|قطن|قماش|معدن|حديد|سهل التنظيف|صنع في|صناعة اردنيه|مستورد|مصنوع من|بخامه|باللون|الوان|مريح|مريحه|راحه|يتحمل|يستحمل|مضاد للحساسيه|امن للاطفال|صديق للبيئه|قابل للطي|تخزين اضافي",
+        "reason": "contains an unsupported product fact"
+      }
+    ],
+    "unsupported_social_proof_claims": [
+      {
+        "pattern": "(?:اول|اكثر)\\s+(?:سؤال|شي|شيء)\\s+(?:بنسمعه|بنسمع|بنسمعو)|(?:دايما|دائما)\\s+(?:اول|اكثر)\\s+(?:سؤال|شي|شيء)\\s+(?:بنسمعه|بنسمع)",
+        "reason": "contains an unverified customer-demand or social-proof claim"
+      },
+      {
+        "pattern": "(?:كثير|كتير)\\s+(?:منكم|من العملاء|من الزباين).*?(?:بسال|بتسأل|بسأل)|(?:اغلب|معظم|كل)\\s+(?:الناس|العملاء|الزباين).*?(?:بسال|بتسأل|بسأل)",
+        "reason": "contains an unverified customer-demand or social-proof claim"
+      },
+      {
+        "pattern": "most\\s+(?:asked|popular)|customers?\\s+(?:often|always)\\s+ask",
+        "reason": "contains an unverified customer-demand or social-proof claim"
+      }
+    ],
+    "unconfirmed_claims": [
+      {
+        "pattern": "(?:تفصيل|تفصل|تتفصل|بتتفصل|يتفصل|مفصل|مفصله|مصمم|مصممه|مصنوع|مصنوعه)\\s+(?:حسب|علي)\\s+(?:ال)?(?:طلب(?:ك)?|مقاس(?:ك|اتك)?|قياس(?:ك)?|ذوق(?:ك)?)",
+        "reason": "contains an unconfirmed custom-tailoring claim"
+      },
+      {
+        "pattern": "(?:حسب|علي)\\s+(?:ال)?(?:طلب(?:ك)?|مقاس(?:ك|اتك)?|قياس(?:ك)?)",
+        "reason": "contains an unconfirmed custom-tailoring claim"
+      },
+      {
+        "pattern": "علي\\s+قياس(?:ك)?",
+        "reason": "contains an unconfirmed custom-tailoring claim"
+      },
+      {
+        "pattern": "made\\s+to\\s+(?:order|measure)|custom[- ]made|tailor[- ]made",
+        "reason": "contains an unconfirmed custom-tailoring claim"
+      }
+    ],
+    "blocked_owner_topics": [
+      "black_friday",
+      "tailor_made"
+    ],
+    "required_patterns": {
+      "warranty": "كفال|مكفول",
+      "delivery_area": "الاردن",
+      "delivery_fees": "توصيل",
+      "payment_methods": "كاش|كليك|cliq|نقد",
+      "mattress_note": "فرش|مرتب",
+      "black_friday": "عروض|عرض",
+      "standard_sizes": "خزانه|دولاب|wardrobe|كورنر|corner|(?:ال)?زاويه|ركن"
+    },
+    "number_required_topics": [
+      "price_range",
+      "standard_sizes",
+      "warranty"
+    ],
+    "currency_pattern": "دينار|دنانير|jod|\\bjd\\b",
+    "currency_allowed_topics": [
+      "delivery_fees"
+    ],
+    "number_association_rules": [
+      {
+        "product_pattern": "خزانه|دولاب|wardrobe|كورنر|corner|(?:ال)?زاويه|ركن",
+        "max_segment_chars": 50,
+        "allowed_numbers_by_match": {
+          "كورنر": [
+            "5.5",
+            "6"
+          ],
+          "corner": [
+            "5.5",
+            "6"
+          ],
+          "زاويه": [
+            "5.5",
+            "6"
+          ],
+          "الزاويه": [
+            "5.5",
+            "6"
+          ],
+          "ركن": [
+            "5.5",
+            "6"
+          ]
+        },
+        "default_allowed_numbers": [
+          "240"
+        ]
+      },
+      {
+        "product_pattern": "غرفه? النوم|غرف|كنب|سفره|كورنر|corner",
+        "max_segment_chars": 40,
+        "allowed_numbers_by_match": {
+          "غرف": [
+            "4"
+          ]
+        },
+        "default_allowed_numbers": [
+          "3"
+        ]
+      }
+    ],
+    "style_guides": [
+      "البنية 1: ابدأ بمعلومة الموضوع مباشرة، ثم جملة قصيرة، ثم دعوة للمراسلة.",
+      "البنية 2: ابدأ بسؤال أردني بسيط مرتبط بالموضوع، ثم اذكر الحقيقة المسموحة، واختم بدعوة مختلفة.",
+      "البنية 3: ابدأ بعبارة محكية خفيفة مرتبطة بالموضوع، ثم اذكر الحقيقة فقط، ولا تكرر ترتيب البنية السابقة."
+    ],
+    "goal_labels": {
+      "sales": "مبيعات",
+      "followers": "متابعين",
+      "fast_replies": "رد أسرع"
+    },
+    "price_fact_templates": {
+      "fixed": "{category} {variant} {size}: {min} {currency}",
+      "range": "{category} {variant} {size}: من {min} إلى {max} {currency}",
+      "depends": "{category} {variant} {size}: السعر حسب الموديل (بدون رقم)"
+    },
+    "prompt_tailoring_guides": {
+      "black_friday": "مسموح تذكر كلمة \"عروض\" فقط، بدون نسب ولا أسعار."
+    },
+    "legacy_topic_aliases": {
+      "price_range": "Confirmed prices only"
+    }
+  }
+}

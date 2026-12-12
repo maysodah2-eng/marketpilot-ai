@@ -130,19 +130,28 @@ def best_slot(by_time_slot):
     return max(eligible, key=lambda r: r["median_views"])
 
 
-def rank_topics(season, top_questions):
-    """Return (ordered list of topic keys, list of blocked topics)."""
+def rank_topics(season, top_questions, config=None):
+    """Return (ordered topic keys, blocked topics), optionally company-scoped."""
+    topics = config["topics"] if config else TOPICS
+    question_map = config["question_map"] if config else {
+        key: {"topic_key": value[0], "blocked_reason": value[1]}
+        for key, value in QUESTION_MAP.items()
+    }
+    aliases = config["intent_aliases"] if config else INTENT_ALIASES
+    evergreen = config["evergreen_keys"] if config else EVERGREEN_KEYS
     ordered, blocked, seen_blocked = [], [], set()
 
     def add(key):
-        if key and key not in ordered:
+        if key in topics and key not in ordered:
             ordered.append(key)
 
     for s in season["active"]:                         # 1) active seasons first
         add(s["key"])
     for q in sorted(top_questions, key=lambda q: q.get("count", 0), reverse=True):   # 2) what customers ask about
-        name = INTENT_ALIASES.get(q["topic"], q["topic"])
-        key, reason = QUESTION_MAP.get(name, (None, f"Unknown question topic '{q['topic']}'"))
+        name = aliases.get(q["topic"], q["topic"])
+        mapping = question_map.get(name)
+        key = mapping.get("topic_key") if mapping else None
+        reason = mapping.get("blocked_reason") if mapping else f"Unknown question topic '{q['topic']}'"
         if key is None:
             if q["topic"] not in seen_blocked:
                 seen_blocked.add(q["topic"])
@@ -151,12 +160,12 @@ def rank_topics(season, top_questions):
             add(key)
     for s in season["upcoming"]:                       # 3) seasons that are about to start
         add(s["key"])
-    for key in EVERGREEN_KEYS:                         # 4) evergreen fallback
+    for key in evergreen:                              # 4) evergreen fallback
         add(key)
     return ordered, blocked
 
 
-def build_content_plan(analysis, week_start, posts_per_week, season, top_questions):
+def build_content_plan(analysis, week_start, posts_per_week, season, top_questions, config=None):
     by_type = analysis["by_type_without_viral"]
     used_viral_fallback = not by_type
     if used_viral_fallback:
@@ -166,26 +175,39 @@ def build_content_plan(analysis, week_start, posts_per_week, season, top_questio
     slot = best_slot(analysis["by_time_slot"])
     hour = SLOT_START_HOUR[slot["time_slot"]]
     days = pick_days(analysis["by_weekday"], posts_per_week)
-    topic_keys, blocked = rank_topics(season, top_questions)
+    topic_keys, blocked = rank_topics(season, top_questions, config=config)
+    if not topic_keys:
+        raise ValueError("the selected company has no eligible content topics")
+    topics = config["topics"] if config else TOPICS
+    weekdays = {int(k): v for k, v in config["weekday_labels"].items()} if config else WEEKDAY_AR
+    formats_allowed = set(config["post_formats"]) if config else POST_FORMATS
+    goals = config["goals"] if config else OWNER_GOALS
+    paid_ads = config["uses_paid_ads"] if config else USES_PAID_ADS
+    metrics = config["success_metrics"] if config else SUCCESS_METRICS
+    prices = config["prices"] if config else CONFIRMED_PRICES
+    topic_prices = config["topic_prices"] if config else {}
 
     median_by_type = {r["type"]: r["median_views"] for r in by_type}
     format_order = sorted(formats, key=lambda t: median_by_type[t], reverse=True)
     format_list = [t for t in format_order for _ in range(formats[t])]
 
-    week_dates = {WEEKDAY_AR[(week_start + timedelta(days=i)).weekday()]: week_start + timedelta(days=i) for i in range(7)}
+    week_dates = {weekdays[(week_start + timedelta(days=i)).weekday()]: week_start + timedelta(days=i) for i in range(7)}
 
     items = []
     for i in range(posts_per_week):               # slot i = i-th strongest day, i-th strongest format, i-th priority topic
         if days[i]["day"] not in week_dates:
             raise ValueError(f"unknown weekday label in posts data: {days[i]['day']}")
         d = week_dates[days[i]["day"]]
-        topic = TOPICS[topic_keys[i % len(topic_keys)]]
+        topic_key = topic_keys[i % len(topic_keys)]
+        topic = topics[topic_key]
         fmt = format_list[i]
+        if fmt not in formats_allowed:
+            fmt = sorted(formats_allowed)[0]
         items.append({
             "date": d.isoformat(), "weekday": days[i]["day"], "time": f"{hour:02d}:00", "format": fmt,
-            "topic_key": topic_keys[i % len(topic_keys)], "topic": topic["angle"],
+            "topic_key": topic_key, "topic": topic["angle"],
             "caption_draft": None,
-            "confirmed_prices": CONFIRMED_PRICES if topic_keys[i % len(topic_keys)] == "price_range" else [],
+            "confirmed_prices": ([dict(p) for p in topic_prices.get(topic_key, prices)] if topic_key in topic_prices else (prices if topic_key == "price_range" and config is None else [])),
             "needs_owner_check": topic["needs_owner_check"], "check_reason": topic["check_reason"],
             "status": "draft",
             "evidence": [
@@ -198,7 +220,7 @@ def build_content_plan(analysis, week_start, posts_per_week, season, top_questio
     items.sort(key=lambda it: (it["date"], it["time"]))
     return {
         "week_start": week_start.isoformat(), "week_end": (week_start + timedelta(days=6)).isoformat(),
-        "strategy": {"goals": OWNER_GOALS, "paid_ads": USES_PAID_ADS, "success_metrics": SUCCESS_METRICS,
+        "strategy": {"goals": goals, "paid_ads": paid_ads, "success_metrics": metrics,
                      "format_mix": formats, "best_time_slot": slot["time_slot"], "suggested_hour": hour,
                      "used_viral_fallback": used_viral_fallback,
                      "season": {"active": [s["key"] for s in season["active"]], "upcoming": [s["key"] for s in season["upcoming"]]}},

@@ -1,0 +1,8 @@
+{
+  "total_questions": 5,
+  "topics": [
+    {"topic":"products","count":3,"dm":2,"comments":1,"types":2},
+    {"topic":"hours","count":2,"dm":1,"comments":1,"types":1}
+  ],
+  "source":"synthetic test fixture only"
+}

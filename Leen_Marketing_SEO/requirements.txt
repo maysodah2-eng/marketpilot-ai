@@ -1,3 +1,4 @@
 flask
 pandas
 requests
+google-auth>=2.23

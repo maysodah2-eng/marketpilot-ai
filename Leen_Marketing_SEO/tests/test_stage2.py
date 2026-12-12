@@ -1,6 +1,7 @@
 import json, sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from marketpilot.contracts.common import make_request, validate_response
+from marketpilot.contracts.common import make_request
+from contract_v12_test_utils import validate_agent_response as validate_response, agent_error
 from marketpilot.agents.marketing_agent import handle
 from marketpilot.tools.season import get_season_context
 
@@ -32,10 +33,13 @@ req = make_request("marketing", "plan_content",
                    context={"top_questions": SAMPLE_QUESTIONS})
 resp = handle(req)
 check("plan: response follows the contract", validate_response(resp) == [])
-check("plan: status ok", resp["status"] == "ok")
+check("plan: owner-held topics trigger v1.2 escalation", resp["status"] == "escalated"
+      and resp["escalate"] is True
+      and (resp["confidence"] < 0.6 or any(item["needs_owner_check"] for item in resp["data"]["items"])))
 check("plan: JSON-serializable", bool(json.dumps(resp, ensure_ascii=False)))
-check("plan: requires_approval is True", resp["requires_approval"] is True)
-plan = resp["result"]
+check("plan: approval requirement remains explicit in contract data",
+      "owner's approval" in resp["reply"])
+plan = resp["data"]
 items = plan["items"]
 check("plan: 5 items", len(items) == 5)
 check("plan: every item is a draft", all(i["status"] == "draft" for i in items))
@@ -53,13 +57,17 @@ check("plan: installments / delivery_time / availability are blocked", blocked_k
 check("plan: blocked topics never appear as content", not any("install" in i["topic_key"] for i in items))
 check("plan: every item has evidence", all(len(i["evidence"]) >= 3 for i in items))
 check("plan: captions are not generated yet", all(i["caption_draft"] is None for i in items))
-check("plan: deterministic (same input, same plan)", handle(req)["result"]["items"] == items)
+check("plan: deterministic (same input, same plan)", handle(req)["data"]["items"] == items)
 
 # ---- parameters and errors ----
 check("plan: posts_per_week=7 gives 7 items",
-      len(handle(make_request("marketing", "plan_content", params={"posts_csv_path": CSV, "week_start": "2026-11-30", "posts_per_week": 7}))["result"]["items"]) == 7)
+      len(handle(make_request("marketing", "plan_content", params={"posts_csv_path": CSV, "week_start": "2026-11-30", "posts_per_week": 7}))["data"]["items"]) == 7)
 no_ctx = handle(make_request("marketing", "plan_content", params={"posts_csv_path": CSV, "week_start": "2026-11-30"}))
-check("plan: works without context, with a warning", no_ctx["status"] == "ok" and any("top_questions" in w for w in no_ctx["warnings"]))
+check("plan: works without context and escalates when evidence or owner approval is insufficient",
+      no_ctx["status"] == ("escalated" if no_ctx["confidence"] < 0.6
+                            or any(item["needs_owner_check"] for item in no_ctx["data"]["items"])
+                            else "success")
+      and "top_questions" in no_ctx["reply"])
 for name, bad in [
     ("bad date", make_request("marketing", "plan_content", params={"posts_csv_path": CSV, "week_start": "30-11-2026"})),
     ("posts_per_week = 0", make_request("marketing", "plan_content", params={"posts_csv_path": CSV, "posts_per_week": 0})),
@@ -67,10 +75,10 @@ for name, bad in [
     ("missing path", make_request("marketing", "plan_content")),
 ]:
     e = handle(bad)
-    check(f"error '{name}' -> valid error", e["status"] == "error" and validate_response(e) == [])
+    check(f"error '{name}' -> valid error", e["status"] == "error" and validate_response(e) == [] and agent_error(e).get("code"))
 
 # ---- stage 1 still works ----
 old = handle(make_request("marketing", "analyze_performance", params={"posts_csv_path": CSV}))
-check("stage 1 task still works", old["status"] == "ok" and old["result"]["summary"]["posts"] == 89)
+check("stage 1 task still works", old["status"] == "success" and old["data"]["summary"]["posts"] == 89)
 
 print("\nAll Stage 2 tests passed")

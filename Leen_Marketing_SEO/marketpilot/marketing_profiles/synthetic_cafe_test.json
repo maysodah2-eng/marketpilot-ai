@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "company_id": "synthetic_cafe_test",
+  "test_only": true,
+  "business_name": "Synthetic Cafe Test Fixture",
+  "language": "English",
+  "tone": "Plain, friendly English; no quality, popularity, price, or availability claims.",
+  "system_prompt": "Write a short, natural English draft for the configured synthetic business. Use only supplied facts. Do not invent prices, product attributes, availability, offers, or policies. Return the caption only.",
+  "goals": [
+    "repeat_visits"
+  ],
+  "uses_paid_ads": false,
+  "prices": [],
+  "topics": {
+    "sample_coffee": {
+      "angle": "sample coffee drink",
+      "needs_owner_check": false,
+      "check_reason": null,
+      "source": "Synthetic test-only configuration; fictional claim",
+      "required_terms": [
+        "sample coffee drink"
+      ]
+    }
+  },
+  "topic_prices": {
+    "sample_coffee": []
+  },
+  "topic_order": [
+    "sample_coffee"
+  ],
+  "evergreen_keys": [
+    "sample_coffee"
+  ],
+  "question_map": {
+    "products": {
+      "topic_key": "sample_coffee",
+      "blocked_reason": null
+    }
+  },
+  "intent_aliases": {},
+  "success_metrics": [],
+  "seasons": [],
+  "weekday_labels": {
+    "0": "Monday",
+    "1": "Tuesday",
+    "2": "Wednesday",
+    "3": "Thursday",
+    "4": "Friday",
+    "5": "Saturday",
+    "6": "Sunday"
+  },
+  "post_formats": [
+    "Carousel",
+    "Image",
+    "Reel"
+  ],
+  "hashtags": {
+    "base_tags": [
+      "#synthetic_cafe"
+    ],
+    "limit": 5
+  },
+  "seo_keywords": [
+    "sample coffee",
+    "espresso"
+  ],
+  "caption_validation": {
+    "min_length": 15,
+    "max_length": 700,
+    "min_arabic_ratio": 0.0,
+    "banned_claims": [
+      {
+        "pattern": "\\bbest\\b|\\bfree\\b|\\bdiscount",
+        "reason": "contains a synthetic unsupported promotional claim"
+      }
+    ],
+    "unsupported_fact_claims": [],
+    "unsupported_social_proof_claims": [],
+    "unconfirmed_claims": [],
+    "blocked_owner_topics": [],
+    "required_patterns": {
+      "sample_coffee": "sample coffee drink"
+    },
+    "number_required_topics": [],
+    "currency_pattern": "\\b(?:usd|jod|dollars?)\\b",
+    "currency_allowed_topics": [],
+    "number_association_rules": [],
+    "style_guides": [
+      "Use a short question, one supplied fact, and a simple invitation."
+    ],
+    "goal_labels": {
+      "repeat_visits": "repeat visits"
+    },
+    "price_fact_templates": {
+      "fixed": "{category} {variant} {size}: {min} {currency}",
+      "range": "{category} {variant} {size}: {min}-{max} {currency}",
+      "depends": "ask for the configured option"
+    },
+    "prompt_tailoring_guides": {},
+    "legacy_topic_aliases": {}
+  }
+}

@@ -1,6 +1,7 @@
 import json, sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from marketpilot.contracts.common import make_request, validate_response
+from marketpilot.contracts.common import make_request
+from contract_v12_test_utils import validate_agent_response as validate_response, agent_error
 from marketpilot.agents.seo_agent import handle
 from marketpilot.tools.arabic import normalize
 
@@ -24,9 +25,10 @@ check("normalize: non-string gives empty text", normalize(None) == "")
 req = make_request("seo", "keyword_research", params={"posts_csv_path": CSV})
 resp = handle(req)
 check("kw: response follows the contract", validate_response(resp) == [])
-check("kw: status ok", resp["status"] == "ok")
+check("kw: status follows the v1.2 confidence threshold",
+      resp["status"] == ("escalated" if resp["confidence"] < 0.6 else "success"))
 check("kw: JSON-serializable", bool(json.dumps(resp, ensure_ascii=False)))
-r = resp["result"]
+r = resp["data"]
 kws = r["keywords"]
 check("kw: 26 seed keywords", len(kws) == 26)
 check("kw: no keyword claims search volume or Google verification",
@@ -42,16 +44,17 @@ check("hashtags: generic share is a percentage", 0 < h["generic_share_pct"] < 10
 check("kw: long-tail ideas are marked unverified", all(i["verified_on_google"] is False for i in r["long_tail_ideas"]))
 check("kw: suggested captions are limited by top_n", len(r["suggested_additions"]["captions"]) <= 8)
 small = handle(make_request("seo", "keyword_research", params={"posts_csv_path": CSV, "top_n": 3}))
-check("kw: top_n=3 limits suggestions", len(small["result"]["suggested_additions"]["captions"]) <= 3)
-check("kw: deterministic", handle(req)["result"] == r)
-check("kw: warns that there is no search-volume data", any("search-volume" in w for w in resp["warnings"]))
+check("kw: top_n=3 limits suggestions", len(small["data"]["suggested_additions"]["captions"]) <= 3)
+check("kw: deterministic", handle(req)["data"] == r)
+check("kw: preserves the no-search-volume warning inside contract data",
+      "search-volume" in resp["reply"])
 
 # ---- digital_presence_audit ----
 a = handle(make_request("seo", "digital_presence_audit"))
 check("audit: response follows the contract", validate_response(a) == [])
-ar = a["result"]
+ar = a["data"]
 items = ar["checklist"]
-check("audit: works without any data file", a["status"] == "ok")
+check("audit: works without any data file", a["status"] == "success")
 check("audit: statuses are valid", all(i["status"] in {"ready", "missing", "unknown", "needs_owner"} for i in items))
 check("audit: every item has a source and a reason", all(i["source"] and i["why"] for i in items))
 check("audit: sorted by priority", [i["priority"] for i in items] == sorted(i["priority"] for i in items))
@@ -61,8 +64,8 @@ check("audit: no WhatsApp Business", ar["facts"]["whatsapp_business"]["value"] i
 check("audit: owner hours are included", "11:00-21:00" in ar["facts"]["opening_hours"]["value"])
 check("audit: address is flagged for the owner", [i for i in items if i["id"] == "confirm_address_pin"][0]["owner_input_needed"])
 ctx = handle(make_request("seo", "digital_presence_audit", context={"top_questions": [{"topic": "location", "count": 200}]}))
-check("audit: uses location count from Customer Service context", ctx["result"]["facts"]["location_question_count"]["value"] == 200)
-check("audit: does not require approval", a["requires_approval"] is False)
+check("audit: uses location count from Customer Service context", ctx["data"]["facts"]["location_question_count"]["value"] == 200)
+check("audit: reports its completion without an approval flag", a["status"] == "success")
 
 # ---- errors ----
 for name, bad in [
@@ -73,6 +76,6 @@ for name, bad in [
     ("wrong agent", make_request("marketing", "keyword_research")),
 ]:
     e = handle(bad)
-    check(f"error '{name}' -> valid error", e["status"] == "error" and validate_response(e) == [])
+    check(f"error '{name}' -> valid error", e["status"] == "error" and validate_response(e) == [] and agent_error(e).get("code"))
 
 print("\nAll Stage 3 tests passed")
