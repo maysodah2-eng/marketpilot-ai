@@ -10,6 +10,8 @@ from marketpilot import config
 from marketpilot.contracts.common import make_request
 from marketpilot.tools.data_loader import load_posts
 from marketpilot.agents.marketing_agent import handle
+from marketpilot.agents import marketing_agent
+from unittest.mock import patch
 
 
 checks = []
@@ -40,9 +42,14 @@ finally:
     importlib.reload(config)
 
 missing_path = str(project_root / "data" / "does-not-exist.csv")
-response = handle(make_request("marketing", "analyze_performance", params={"posts_csv_path": missing_path}))
-message = response.get("error", {}).get("message", "")
-check("missing dataset error gives path and override guidance", response.get("error", {}).get("code") == "FILE_NOT_FOUND" and missing_path in message and "MARKETPILOT_POSTS_CSV" in message)
+with patch.object(marketing_agent, "resolve_data_path", return_value=Path(missing_path)):
+    response = handle(make_request("marketing", "analyze_performance",
+                                   params={"company_id": "lemon", "posts_csv_path": missing_path}))
+message = response.get("data", {}).get("error", {}).get("message", "")
+check("missing dataset error is clear without echoing a caller path",
+      response.get("data", {}).get("error", {}).get("code") == "FILE_NOT_FOUND"
+      and "selected company's Marketing dataset is missing" in message
+      and missing_path not in message)
 
 failed = sum(not passed for _, passed in checks)
 print(f"TOTAL: PASS={len(checks) - failed}, FAIL={failed}, ERROR=0, SKIP=0")

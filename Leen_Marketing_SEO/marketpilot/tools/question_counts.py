@@ -50,7 +50,8 @@ def to_context(result):
     return {"top_questions": [{"topic": t["topic"], "count": t["count"]} for t in result["topics"]]}
 
 
-def load_packaged():
-    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "top_questions_real.json")
+def load_packaged(path=None):
+    """Load packaged question aggregates; optional path supports company-scoped SEO profiles."""
+    path = path or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "top_questions_real.json")
     with open(path, encoding="utf-8") as f:
         return json.load(f)

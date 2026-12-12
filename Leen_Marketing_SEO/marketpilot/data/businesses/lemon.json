@@ -1,0 +1,790 @@
+{
+  "schema_version": 1,
+  "company_id": "lemon",
+  "business_name": {
+    "value": "LeMoN",
+    "status": "verified",
+    "source": "Project owner-provided MarketPilot architecture direction",
+    "verified_at": null
+  },
+  "industry": {
+    "value": "Furniture",
+    "status": "verified",
+    "source": "Project owner-provided MarketPilot architecture direction",
+    "verified_at": null
+  },
+  "business_description": {
+    "value": null,
+    "status": "unverified",
+    "source": null,
+    "verified_at": null,
+    "note": "No approved business description is stored in the current SEO configuration."
+  },
+  "products_services": {
+    "value": [
+      {
+        "category": "wardrobe",
+        "variant": "ستاندر",
+        "facts_ref": "marketpilot.tools.facts.CONFIRMED_PRICES[0]"
+      },
+      {
+        "category": "corner_sofa",
+        "variant": "ستاندر",
+        "facts_ref": "marketpilot.tools.facts.CONFIRMED_PRICES[1]"
+      },
+      {
+        "category": "bed",
+        "variant": "كينج",
+        "facts_ref": "marketpilot.tools.facts.CONFIRMED_PRICES[2]"
+      },
+      {
+        "category": "bed",
+        "variant": "مفرد ونص",
+        "facts_ref": "marketpilot.tools.facts.CONFIRMED_PRICES[3]"
+      },
+      {
+        "category": "bed",
+        "variant": "مفرد",
+        "facts_ref": "marketpilot.tools.facts.CONFIRMED_PRICES[4]"
+      }
+    ],
+    "status": "verified",
+    "source": "marketpilot/tools/facts.py:CONFIRMED_PRICES (owner_confirmed facts)",
+    "verified_at": null,
+    "note": "These are the items with confirmed price rules, not a complete product or service catalog."
+  },
+  "country": {
+    "value": "Jordan",
+    "status": "verified",
+    "source": "Project owner-provided MarketPilot architecture direction",
+    "verified_at": null
+  },
+  "target_market": {
+    "value": null,
+    "status": "unverified",
+    "source": null,
+    "verified_at": null,
+    "note": "The confirmed delivery-area policy does not by itself define the full target market."
+  },
+  "language": {
+    "value": "Arabic",
+    "status": "estimated",
+    "source": "Arabic labels and phrases in the existing project data and SEO keyword set",
+    "verified_at": null,
+    "note": "Language of the available data, not an owner-confirmed language preference."
+  },
+  "instagram_account": {
+    "value": null,
+    "status": "unverified",
+    "source": null,
+    "verified_at": null,
+    "note": "No Instagram account URL or handle is configured in the current SEO profile data."
+  },
+  "website_url": {
+    "value": null,
+    "status": "verified",
+    "source": "Confirmed directly by the business owner.",
+    "verified_at": null,
+    "note": "The business owner confirmed that the business does not have a website."
+  },
+  "competitors": {
+    "value": {
+      "data_source": "competitors_json"
+    },
+    "status": "unverified",
+    "source": "marketpilot/data/competitors.json; candidates are not owner-confirmed",
+    "verified_at": null
+  },
+  "facts": {
+    "has_website": {
+      "value": false,
+      "status": "verified",
+      "source": "Confirmed directly by the business owner; consistent with verified website_url absence.",
+      "verified_at": null
+    },
+    "google_business_profile": {
+      "value": false,
+      "status": "unverified",
+      "source": "team report (not checked on Google): the bio link is a map pin, not a business profile",
+      "verified_at": null
+    },
+    "bio_link_pin": {
+      "value": {
+        "type": "google_maps_pin",
+        "host": "maps.google.com",
+        "lat": 31.887819,
+        "lng": 35.911819
+      },
+      "status": "unverified",
+      "source": "bio link on the Instagram page (coordinates pin)",
+      "verified_at": null,
+      "note": "The pin is not confirmed as the store entrance."
+    },
+    "whatsapp_business": {
+      "value": false,
+      "status": "verified",
+      "source": "owner answers (Q8)",
+      "verified_at": null
+    },
+    "opening_hours": {
+      "value": "Sat-Thu 11:00-21:00, Fri 14:00-20:00",
+      "status": "verified",
+      "source": "owner answers (Q18)",
+      "verified_at": null
+    },
+    "address_confirmed": {
+      "value": false,
+      "status": "unverified",
+      "source": "analysis doc: two different map links; owner Q18 still open",
+      "verified_at": null
+    },
+    "location_question_count": {
+      "value": 334,
+      "status": "observed",
+      "source": "faq_full.csv aggregate: 127 DMs + 207 comments ask where the store is (analysis doc says 172, an older count)",
+      "verified_at": null
+    },
+    "primary_google_category": {
+      "value": null,
+      "status": "unverified",
+      "source": "Google Business Profile category was not checked",
+      "verified_at": null
+    },
+    "photo_portfolio": {
+      "value": "Some Highlights (desks, chairs, TV units) look like inspiration images, not the store's work",
+      "status": "observed",
+      "source": "analysis doc (not recomputed)",
+      "verified_at": null
+    },
+    "review_response_policy": {
+      "value": "Negative comments are hurting the store's image (business case)",
+      "status": "observed",
+      "source": "business case",
+      "verified_at": null
+    },
+    "official_contact_number": {
+      "value": null,
+      "status": "unverified",
+      "source": "owner confirmation required",
+      "verified_at": null
+    },
+    "service_catalog_scope": {
+      "value": "Customization scope is unresolved",
+      "status": "unverified",
+      "source": "owner confirmation required",
+      "verified_at": null
+    }
+  },
+  "data_sources": {
+    "posts_csv": {
+      "path": "data/MarketPilot - LeMoN Data/05_Marketing/6a_posts_last_6_months.csv",
+      "status": "observed",
+      "source": "Existing local LeMoN posts export"
+    },
+    "faq_topic_counts": {
+      "path": "marketpilot/data/top_questions_real.json",
+      "status": "observed",
+      "source": "Existing packaged aggregate derived from faq_full.csv"
+    },
+    "competitors_json": {
+      "path": "marketpilot/data/competitors.json",
+      "status": "unverified",
+      "source": "Existing competitor candidate file; candidates and fields are not confirmed"
+    }
+  },
+  "seo": {
+    "keywords": [
+      {
+        "keyword": "غرف نوم",
+        "type": "category",
+        "intent": "browse",
+        "source": "customer vocabulary (DMs + comments)",
+        "variants": [
+          "غرفه نوم",
+          "غرف نوم",
+          "ماستر"
+        ],
+        "recommendation_status": "approved",
+        "recommendation_reason": null,
+        "faq_topics": []
+      },
+      {
+        "keyword": "غرف شبابية",
+        "type": "category",
+        "intent": "browse",
+        "source": "Highlights categories",
+        "variants": [
+          "غرف شباب",
+          "غرفه شباب",
+          "شبابيه"
+        ],
+        "recommendation_status": "unverified",
+        "recommendation_reason": "No owner-approved project topic confirms this product or service for public recommendation",
+        "faq_topics": []
+      },
+      {
+        "keyword": "غرف فردية",
+        "type": "category",
+        "intent": "browse",
+        "source": "Highlights categories",
+        "variants": [
+          "غرف فرديه",
+          "غرفه فرديه"
+        ],
+        "recommendation_status": "unverified",
+        "recommendation_reason": "No owner-approved project topic confirms this product or service for public recommendation",
+        "faq_topics": []
+      },
+      {
+        "keyword": "سرير / تخت",
+        "type": "category",
+        "intent": "browse",
+        "source": "customer vocabulary (DMs + comments)",
+        "variants": [
+          "سرير",
+          "تخت"
+        ],
+        "recommendation_status": "approved",
+        "recommendation_reason": null,
+        "faq_topics": [
+          "sizes"
+        ]
+      },
+      {
+        "keyword": "مفرد ونص",
+        "type": "category",
+        "intent": "browse",
+        "source": "customer vocabulary (DMs + comments)",
+        "variants": [
+          "مفرد ونص"
+        ],
+        "recommendation_status": "approved",
+        "recommendation_reason": null,
+        "faq_topics": [
+          "sizes"
+        ]
+      },
+      {
+        "keyword": "كينج سايز",
+        "type": "category",
+        "intent": "browse",
+        "source": "customer vocabulary (DMs + comments)",
+        "variants": [
+          "كينج",
+          "king"
+        ],
+        "recommendation_status": "approved",
+        "recommendation_reason": null,
+        "faq_topics": [
+          "sizes"
+        ]
+      },
+      {
+        "keyword": "كورنر",
+        "type": "category",
+        "intent": "browse",
+        "source": "customer vocabulary (DMs + comments)",
+        "variants": [
+          "كورنر",
+          "corner"
+        ],
+        "recommendation_status": "approved",
+        "recommendation_reason": null,
+        "faq_topics": []
+      },
+      {
+        "keyword": "طقم كنب",
+        "type": "category",
+        "intent": "browse",
+        "source": "customer vocabulary (DMs + comments)",
+        "variants": [
+          "كنب",
+          "sofa"
+        ],
+        "recommendation_status": "approved",
+        "recommendation_reason": null,
+        "faq_topics": []
+      },
+      {
+        "keyword": "سفرة",
+        "type": "category",
+        "intent": "browse",
+        "source": "customer vocabulary (DMs + comments)",
+        "variants": [
+          "سفره"
+        ],
+        "recommendation_status": "approved",
+        "recommendation_reason": null,
+        "faq_topics": []
+      },
+      {
+        "keyword": "خزانة",
+        "type": "category",
+        "intent": "browse",
+        "source": "customer vocabulary (DMs + comments)",
+        "variants": [
+          "خزانه",
+          "خزاين",
+          "خزانات",
+          "wardrobe"
+        ],
+        "recommendation_status": "approved",
+        "recommendation_reason": null,
+        "faq_topics": []
+      },
+      {
+        "keyword": "تسريحة / تواليت",
+        "type": "category",
+        "intent": "browse",
+        "source": "customer vocabulary (DMs + comments)",
+        "variants": [
+          "تسريحه",
+          "تواليت"
+        ],
+        "recommendation_status": "unverified",
+        "recommendation_reason": "No owner-approved project topic confirms this product or service for public recommendation",
+        "faq_topics": []
+      },
+      {
+        "keyword": "دريسنج روم",
+        "type": "category",
+        "intent": "browse",
+        "source": "customer vocabulary (DMs + comments)",
+        "variants": [
+          "دريسنج",
+          "dressing"
+        ],
+        "recommendation_status": "approved",
+        "recommendation_reason": null,
+        "faq_topics": []
+      },
+      {
+        "keyword": "مكتب / بيرو",
+        "type": "category",
+        "intent": "browse",
+        "source": "customer vocabulary (DMs + comments)",
+        "variants": [
+          "بيرو",
+          "مكتب"
+        ],
+        "recommendation_status": "unverified",
+        "recommendation_reason": "No owner-approved project topic confirms this product or service for public recommendation",
+        "faq_topics": []
+      },
+      {
+        "keyword": "كومدينا",
+        "type": "category",
+        "intent": "browse",
+        "source": "customer vocabulary (DMs + comments)",
+        "variants": [
+          "كومدينا",
+          "كوميدينا"
+        ],
+        "recommendation_status": "unverified",
+        "recommendation_reason": "No owner-approved project topic confirms this product or service for public recommendation",
+        "faq_topics": []
+      },
+      {
+        "keyword": "مراية",
+        "type": "category",
+        "intent": "browse",
+        "source": "customer vocabulary (DMs + comments)",
+        "variants": [
+          "مرايه",
+          "مرايا"
+        ],
+        "recommendation_status": "unverified",
+        "recommendation_reason": "No owner-approved project topic confirms this product or service for public recommendation",
+        "faq_topics": []
+      },
+      {
+        "keyword": "ببلز",
+        "type": "style",
+        "intent": "browse",
+        "source": "Highlights categories",
+        "variants": [
+          "ببلز",
+          "bubbles"
+        ],
+        "recommendation_status": "approved",
+        "recommendation_reason": null,
+        "faq_topics": []
+      },
+      {
+        "keyword": "بوكليه",
+        "type": "style",
+        "intent": "browse",
+        "source": "Highlights categories",
+        "variants": [
+          "بوكليه",
+          "بوكلي",
+          "boucle"
+        ],
+        "recommendation_status": "approved",
+        "recommendation_reason": null,
+        "faq_topics": []
+      },
+      {
+        "keyword": "تيدي",
+        "type": "style",
+        "intent": "browse",
+        "source": "Highlights categories",
+        "variants": [
+          "تيدي",
+          "teddy"
+        ],
+        "recommendation_status": "unverified",
+        "recommendation_reason": "No owner-approved project topic confirms this product or service for public recommendation",
+        "faq_topics": []
+      },
+      {
+        "keyword": "تشسترفيلد",
+        "type": "style",
+        "intent": "browse",
+        "source": "Highlights categories",
+        "variants": [
+          "تشسترفيلد",
+          "chesterfield"
+        ],
+        "recommendation_status": "unverified",
+        "recommendation_reason": "No owner-approved project topic confirms this product or service for public recommendation",
+        "faq_topics": []
+      },
+      {
+        "keyword": "قزاز مدخن",
+        "type": "style",
+        "intent": "browse",
+        "source": "Highlights categories",
+        "variants": [
+          "قزاز"
+        ],
+        "recommendation_status": "approved",
+        "recommendation_reason": null,
+        "faq_topics": []
+      },
+      {
+        "keyword": "كابيتونيه",
+        "type": "style",
+        "intent": "browse",
+        "source": "Highlights categories",
+        "variants": [
+          "كابيتونيه",
+          "كابتونيه"
+        ],
+        "recommendation_status": "unverified",
+        "recommendation_reason": "No owner-approved project topic confirms this product or service for public recommendation",
+        "faq_topics": []
+      },
+      {
+        "keyword": "Tv unit",
+        "type": "style",
+        "intent": "browse",
+        "source": "Highlights categories",
+        "variants": [
+          "tv unit",
+          "tvunit"
+        ],
+        "recommendation_status": "unverified",
+        "recommendation_reason": "No owner-approved project topic confirms this product or service for public recommendation",
+        "faq_topics": []
+      },
+      {
+        "keyword": "غرف عرسان",
+        "type": "audience",
+        "intent": "browse",
+        "source": "customer vocabulary (DMs + comments)",
+        "variants": [
+          "عرسان",
+          "عروس",
+          "عريس"
+        ],
+        "recommendation_status": "approved",
+        "recommendation_reason": null,
+        "faq_topics": []
+      },
+      {
+        "keyword": "تفصيل",
+        "type": "service",
+        "intent": "buy",
+        "source": "customer vocabulary (DMs + comments)",
+        "variants": [
+          "تفصيل",
+          "نفصل",
+          "بنفصل"
+        ],
+        "recommendation_status": "needs_owner",
+        "recommendation_reason": "Policy text says 'all our work is tailor-made' in one place and 'most' in another; the owner must say which products can be custom-made",
+        "faq_topics": [
+          "tailor"
+        ]
+      },
+      {
+        "keyword": "توصيل",
+        "type": "service",
+        "intent": "service",
+        "source": "customer vocabulary (DMs + comments)",
+        "variants": [
+          "توصيل"
+        ],
+        "recommendation_status": "approved",
+        "recommendation_reason": null,
+        "faq_topics": [
+          "delivery_fees",
+          "delivery_abroad"
+        ]
+      },
+      {
+        "keyword": "كفالة",
+        "type": "service",
+        "intent": "service",
+        "source": "customer vocabulary (DMs + comments)",
+        "variants": [
+          "كفاله"
+        ],
+        "recommendation_status": "approved",
+        "recommendation_reason": null,
+        "faq_topics": [
+          "warranty"
+        ]
+      }
+    ],
+    "local_hashtags": [
+      "#amman",
+      "#jordan",
+      "#عمان",
+      "#الاردن",
+      "#jo"
+    ],
+    "generic_hashtags": [
+      "#fyp",
+      "#explore",
+      "#post",
+      "#reels",
+      "#viral",
+      "#foryou",
+      "#trend",
+      "#love"
+    ],
+    "long_tail_categories": [
+      "غرف نوم",
+      "كورنر",
+      "طقم كنب",
+      "سفرة",
+      "خزانة"
+    ],
+    "long_tail_templates": [
+      {
+        "kind": "local",
+        "template": "{category} عمان",
+        "hold_reason": null
+      },
+      {
+        "kind": "price",
+        "template": "اسعار {category}",
+        "hold_reason": "Public price wording needs the owner's approval"
+      },
+      {
+        "kind": "tailor",
+        "template": "تفصيل {category}",
+        "hold_reason": "Policy text says 'all our work is tailor-made' in one place and 'most' in another; the owner must say which products can be custom-made"
+      }
+    ],
+    "competitor_relevance_terms": [
+      "bed",
+      "beds",
+      "bedroom",
+      "bedrooms",
+      "wardrobe",
+      "wardrobes",
+      "sofa",
+      "sofas",
+      "corner",
+      "dining",
+      "table",
+      "tables",
+      "سرير",
+      "اسره",
+      "غرف",
+      "خزانه",
+      "كنب",
+      "سفره",
+      "كورنر"
+    ],
+    "competitor_relevance_terms_evidence": {
+      "status": "verified",
+      "source": "Existing SEO rule marketpilot/tools/competitors.py:LEMON_CONFIRMED_SEGMENT_TERMS",
+      "verified_at": null
+    }
+  },
+  "presence_audit": {
+    "checklist": [
+      {
+        "id": "create_gbp",
+        "priority": 1,
+        "fact_key": "google_business_profile",
+        "condition": "boolean_presence",
+        "variants": {
+          "verified_false": {
+            "title": "Create and verify a Google Business Profile for the store",
+            "status": "missing",
+            "owner_input_needed": true,
+            "why": "The profile was checked and confirmed missing; verification still needs the owner."
+          },
+          "verified_true": {
+            "title": "Review the existing Google Business Profile",
+            "status": "ready",
+            "owner_input_needed": true,
+            "why": "The existing profile was verified; review its details with the owner."
+          },
+          "unverified": {
+            "title": "Verify whether a Google Business Profile already exists",
+            "status": "unknown",
+            "owner_input_needed": true,
+            "why": "The available team report was not checked on Google; confirm the current status before creating or changing a listing."
+          }
+        }
+      },
+      {
+        "id": "confirm_address_pin",
+        "priority": 1,
+        "fact_key": "address_confirmed",
+        "condition": "owner_confirmation",
+        "title_template": "Confirm that the pin in the bio link ({bio_link_pin}) is the real store entrance, and settle the second map link",
+        "status": "needs_owner",
+        "owner_input_needed": true,
+        "why_template": "'Where are you?' is asked {location_question_count} times, so a wrong pin hurts directly.",
+        "variants": {
+          "verified_true": {
+            "title": "Keep the confirmed store address and map pin consistent",
+            "status": "ready",
+            "owner_input_needed": false,
+            "why": "The business address and map pin are confirmed."
+          },
+          "verified_false": {
+            "title": "Confirm the correct store address and map pin",
+            "status": "missing",
+            "owner_input_needed": true,
+            "why": "The owner has confirmed that the current location details are incorrect."
+          },
+          "unverified": {
+            "status": "needs_owner",
+            "owner_input_needed": true
+          }
+        }
+      },
+      {
+        "id": "publish_hours",
+        "priority": 1,
+        "fact_key": "opening_hours",
+        "condition": "verified_fact",
+        "title_template": "Publish opening hours: {value}",
+        "status": "ready",
+        "unverified_status": "unknown",
+        "owner_input_needed": false,
+        "unverified_owner_input_needed": true,
+        "why": "Confirmed by the owner; only needs to be entered on the profile."
+      },
+      {
+        "id": "official_contact",
+        "priority": 2,
+        "fact_key": "official_contact_number",
+        "source_fact": "whatsapp_business",
+        "condition": "static",
+        "title": "Choose one official contact number to show publicly",
+        "status": "needs_owner",
+        "owner_input_needed": true,
+        "why": "There is no WhatsApp Business; customers mention a phone number in comments."
+      },
+      {
+        "id": "primary_category",
+        "priority": 2,
+        "fact_key": "primary_google_category",
+        "condition": "static",
+        "title": "Verify the current primary category before changing it",
+        "status": "unknown",
+        "owner_input_needed": true,
+        "why": "The current Google Business Profile category has not been verified."
+      },
+      {
+        "id": "real_photos",
+        "priority": 2,
+        "fact_key": "photo_portfolio",
+        "condition": "static",
+        "title": "Upload photos of real delivered work only",
+        "status": "missing",
+        "owner_input_needed": true,
+        "why_template": "{value}"
+      },
+      {
+        "id": "review_policy",
+        "priority": 2,
+        "fact_key": "review_response_policy",
+        "condition": "static",
+        "title": "Agree who replies to reviews, and the tone",
+        "status": "needs_owner",
+        "owner_input_needed": true,
+        "why_template": "{value}"
+      },
+      {
+        "id": "bio_link",
+        "priority": 3,
+        "fact_key": "bio_link_pin",
+        "condition": "verified_fact",
+        "title": "Confirm that the Instagram bio link points to the correct store location",
+        "status": "unknown",
+        "unverified_status": "unknown",
+        "owner_input_needed": true,
+        "why": "The store-location pin has not been confirmed as the correct store entrance.",
+        "variants": {
+          "verified": {
+            "title": "Review the verified bio link and website status",
+            "status": "ready",
+            "owner_input_needed": false,
+            "why": "The current bio link information has been verified."
+          },
+          "unverified": {
+            "status": "unknown",
+            "owner_input_needed": true
+          }
+        }
+      },
+      {
+        "id": "services_list",
+        "priority": 3,
+        "fact_key": "service_catalog_scope",
+        "condition": "static",
+        "title": "Confirm the service and product list before adding profile content",
+        "status": "needs_owner",
+        "owner_input_needed": true,
+        "why": "Only owner-confirmed products and services should be listed; customization scope is unresolved."
+      },
+      {
+        "id": "website_plan",
+        "priority": 3,
+        "fact_key": "has_website",
+        "condition": "static",
+        "title": "Ask whether the owner wants to create a website in the future",
+        "status": "needs_owner",
+        "owner_input_needed": true,
+        "why_template": "The owner confirmed that no website currently exists. Ask about future plans before recommending a website project. Source: {source}"
+      }
+    ]
+  },
+  "compatibility": {
+    "legacy_posts_path_override": true,
+    "allow_legacy_unscoped_context": true,
+    "legacy_global_search_console": true,
+    "legacy_competitor_output_alias": "lemon",
+    "legacy_local_market_label": "unknown_until_LeMoN_store_area_is_owner_confirmed"
+  },
+  "search_console": {
+    "enabled": false,
+    "site_property": {
+      "value": null,
+      "status": "unverified",
+      "source": null,
+      "verified_at": null
+    },
+    "credentials_ref": null
+  }
+}
