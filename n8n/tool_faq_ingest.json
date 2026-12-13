@@ -1,0 +1,217 @@
+{
+  "name": "Lemon FAQ ingest",
+  "nodes": [
+    {
+      "id": "4ad32ef9-a573-4973-8d1b-652904904933",
+      "name": "Upload FAQ CSV",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "formTitle": "Lemon FAQ upload",
+        "formDescription": "ارفع 03_faq_seed.csv",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "faq_csv",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".csv",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "company_id",
+              "placeholder": "UUID تبع الشركة (نفس اللي بالعقد)",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "webhookId": "b7f89c4e-ed84-43e5-acbf-6f12768e85a5"
+    },
+    {
+      "id": "027cc60c-eccd-423f-88fb-2bdd395a2d58",
+      "name": "Read CSV",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "binaryPropertyName": "faq_csv",
+        "options": {}
+      }
+    },
+    {
+      "id": "2515f809-194e-4439-a1c8-47dc8d6367f7",
+      "name": "Insert into faq_documents",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.1,
+      "position": [
+        460,
+        0
+      ],
+      "parameters": {
+        "mode": "insert",
+        "tableName": {
+          "__rl": true,
+          "mode": "id",
+          "value": "faq_documents"
+        },
+        "options": {
+          "queryName": "match_faq_documents"
+        }
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "",
+          "name": "Supabase Lemon"
+        }
+      }
+    },
+    {
+      "id": "2806b8b2-af51-4dad-9f30-96e6401cc751",
+      "name": "FAQ row → document",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1,
+      "position": [
+        460,
+        220
+      ],
+      "parameters": {
+        "jsonMode": "expressionData",
+        "jsonData": "=سؤال: {{ $json.question_ar }}\nجواب: {{ $json.answer_ar }}",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "category",
+                "value": "={{ $json.category || $json['\\ufeffcategory'] }}"
+              },
+              {
+                "name": "action",
+                "value": "={{ $json.action }}"
+              },
+              {
+                "name": "policy_key",
+                "value": "={{ $json.policy_key }}"
+              },
+              {
+                "name": "owner_confirmed",
+                "value": "={{ $json.owner_confirmed }}"
+              },
+              {
+                "name": "source",
+                "value": "={{ $json.source }}"
+              },
+              {
+                "name": "company_id",
+                "value": "={{ $('Upload FAQ CSV').first().json.company_id }}"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "161941e8-1153-4937-8dff-862108bf8fa4",
+      "name": "No real splitting",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        460,
+        400
+      ],
+      "parameters": {
+        "separator": "\\n\\n\\n",
+        "chunkSize": 2000,
+        "chunkOverlap": 0
+      }
+    },
+    {
+      "id": "a4bc7368-4bf6-482b-a038-77c090f5f630",
+      "name": "Cohere embeddings",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsCohere",
+      "typeVersion": 1,
+      "position": [
+        680,
+        220
+      ],
+      "parameters": {
+        "modelName": "embed-multilingual-v3.0"
+      },
+      "credentials": {
+        "cohereApi": {
+          "id": "",
+          "name": "Cohere"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Upload FAQ CSV": {
+      "main": [
+        [
+          {
+            "node": "Read CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read CSV": {
+      "main": [
+        [
+          {
+            "node": "Insert into faq_documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FAQ row → document": {
+      "ai_document": [
+        [
+          {
+            "node": "Insert into faq_documents",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "No real splitting": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "FAQ row → document",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cohere embeddings": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Insert into faq_documents",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
