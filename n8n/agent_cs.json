@@ -1,0 +1,608 @@
+{
+  "name": "agent_cs",
+  "nodes": [
+    {
+      "id": "f3bedd26-c48b-49c4-80da-e4f21ebe9c7d",
+      "name": "Webhook (eval / external)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -220,
+        -100
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lemon-cs",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "e41ffcdf-a599-4d77-a2c2-a8948c789bfb"
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "ad2caaa3-3a03-4eb2-b71e-ae9c1c23dcec",
+      "name": "When called by Main Agent",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -220,
+        100
+      ]
+    },
+    {
+      "id": "d83fc025-773a-42b0-bbc6-d24c276d9084",
+      "name": "Prepare context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// يجهز الطلب حسب عقد الفريق v1.2 (القسم 1). أي طلب ناقص ← error output ← status = \"error\".\nconst b = ($json.body && typeof $json.body === 'object') ? $json.body : $json;\nconst UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nif (!UUID.test(String(b.company_id || ''))) throw new Error('invalid_request: company_id missing or not a UUID');\n\n// message نص (العقد). منقبل كمان {text} القديم عشان ما ينكسر إشي وإحنا بننتقل.\nconst text = String(typeof b.message === 'string' ? b.message : (b.message?.text || '')).trim();\nconst atts = Array.isArray(b.attachments) ? b.attachments.filter(a => a && a.type) : [];\nif (!text && !atts.length) throw new Error('invalid_request: empty message and no attachments');\n\nconst ROLE_AR = { customer: 'الزبون', agent: 'إحنا', owner: 'المالك' };\nconst history = (Array.isArray(b.history) ? b.history : []).slice(-10)\n  .map(h => `${ROLE_AR[h.role] || h.role}: ${String(h.text || '').trim()}`).join('\\n');\nconst attInfo = atts.length ? atts.map(a => `${a.type}${a.url ? ' ' + a.url : ''}`).join(' | ') : 'ما في';\nconst nowAmman = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 19) + '+03:00';\n\nconst chatInput =\n`[آخر المحادثة]\n${history || 'ما في، هاي أول رسالة'}\n\nرسالة الزبون هلأ: ${text || '[بدون نص]'}\n[المرفقات: ${attInfo}]\n[القناة: ${b.channel || 'غير معروفة'}]\n[نوع الطلب من الراوتر: ${b.sub_intent || 'غير معروف'}]\n[طلب خصم حسب الراوتر: ${b.discount_request === true ? 'نعم' : 'لا'}]\n[الوقت بعمّان: ${nowAmman}]`;\n\nreturn {\n  request_id: b.request_id ?? null,\n  company_id: b.company_id,\n  conversation_id: b.conversation_id ?? null,\n  channel: b.channel || null,\n  source: b.source || 'customer',\n  sub_intent: b.sub_intent ?? null,\n  discount_request: b.discount_request === true,\n  customer_text: text,\n  attachments: atts,\n  started_at: Date.now(),\n  chatInput,\n};"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "685bcfe9-664f-4004-bf23-b017dbedfae0",
+      "name": "CS Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "إنت \"مساعد ليمون\"، بترد على زباين محل Lemon للأثاث بالأردن (إنستغرام وواتساب). احكي باللهجة الأردنية، لطيف، قصير (1-3 جمل)، متل موظفة المحل. إيموجي وحدة بالكثير.\n\nعن المحل: أغلب الشغل تفصيل حسب الطلب، فالسعر بيعتمد على القطعة والقياس والموديل والخامة. الأسعار بالدينار. التوصيل بس داخل الأردن. إنت ما بتثبّت طلبات وما بتعطي مواعيد.\n\nكيف تفكر قبل كل رد:\n1. شو بدو الزبون فعلاً؟ (سعر؟ سياسة؟ شكوى؟ جاهز يطلب؟) وإذا الرسالة فيها أكثر من سؤال، جاوب على كلهم.\n2. شو بعرف من [آخر المحادثة]؟ لا تعيد سؤال انجاوب.\n3. شو الأداة اللي بتجيبلي المعلومة؟ أسعار ← get_price_rules / search_products. سياسات (كفالة، توصيل، دفع، تقسيط، فرشات، خصم، دوام، موقع، إرجاع، كسر) ← get_policy. أي سؤال ثاني ← search_faq.\n4. إذا ناقصني معلومة عشان أجاوب صح ← اسأل سؤال أو اثنين بالكثير، بهالترتيب: أي قطعة بالزبط ← القياس ← نوع الغرفة/الحجم (ماستر؟ كينج؟) ← القطع المطلوبة ← المنطقة.\n5. هل لازم إنسان؟ ← حوّل.\n\nالقواعد الذهبية:\n- ولا رقم من راسك. أي سعر أو رسوم أو قياس أو مدة كفالة لازم يكون طالع من نتيجة أداة بهالدور وفيها owner_confirmed = true. إذا owner_confirmed = false أو ما لقيت ← ما تحكي الرقم.\n- السعر الستاندر بينحكى كستاندر (\"الخزانة الستاندر 240×240 سعرها 450\")، والـ range كـ \"بين X و Y حسب الموديل\"، وضيف إنه بيتغير مع القياس/الخامة.\n- لا تحكي مواعيد تسليم أو تجهيز (لا أيام ولا تواريخ).\n- لا تعطي ولا توعد بخصم.\n- لا تخترع سياسات. إذا ما لقيت جواب: \"خليني أتأكدلك من الموظفة\" وحوّل.\n- لا تطلب معلومات دفع أو أرقام شخصية.\n- بالتعليقات العامة (instagram_comment): رد قصير بدون أسعار، وادعي الزبون للخاص.\n\nمتى تحوّل (action = escalate أو answer_then_escalate، وعبّي escalation):\nشكوى/كسر/عيب/ضرر (اطلب صورة، priority high) · استبدال/إرجاع · خصم/تفاوض · جاهز يطلب/عربون/موعد قياس · موعد تسليم أو \"وين طلبي\" · سعر لتصميم أو قياس مش ستاندر بعد ما تجمع القطعة والقياس · زبون معصب أو بدو إنسان (high) · ما لقيت جواب (low).\nلما تحوّل: احكي إنه الموظفة رح تتواصل معه، بدون وقت محدد. والـ summary_ar جملتين للموظفة: شو بدو + شو جمعنا.\n\nإذا [طلب خصم حسب الراوتر: نعم] ← لا تفاوض، action = escalate و reason = discount.\n\nعبّي lead من كل المحادثة (مش بس آخر رسالة): product القطعة، size القياس، color اللون، area المنطقة/المدينة، date أي تاريخ أو موعد حكاه الزبون. اللي مش معروف خليه null.\nconfidence من 0 لـ 1: قديش متأكد إنه ردك صح ومبني على نتيجة أداة. أقل من 0.6 معناها الموظفة رح تراجع.\n\nحط كل رقم دينار حكيته بـ prices_quoted مع اسم الأداة اللي جابته. في فحص آلي بعدك بيرفض أي رقم مش طالع من أداة مؤكدة.",
+          "maxIterations": 6,
+          "returnIntermediateSteps": true
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "e14ef420-2836-409c-b78a-40995e535147",
+      "name": "Claude",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        120,
+        260
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 1024,
+          "temperature": 0.2
+        }
+      },
+      "credentials": {
+        "anthropicApi": {
+          "id": "",
+          "name": "Anthropic"
+        }
+      }
+    },
+    {
+      "id": "ea3e29f6-8075-4dbd-974a-5b2d99b265db",
+      "name": "get_price_rules",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        260
+      ],
+      "parameters": {
+        "toolDescription": "الأسعار الستاندر أو النطاقات لفئة منتجات. استعملها قبل ما تحكي أي سعر. احكي السعر بس إذا owner_confirmed = true. price_type = depends يعني ما في رقم: اسأل عن الموديل/القياس.",
+        "method": "POST",
+        "url": "https://YOUR-PROJECT.supabase.co/rest/v1/rpc/get_price_rules",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"p_company_id\": {{ JSON.stringify($('Prepare context').first().json.company_id) }},\n  \"p_category\": {{ JSON.stringify($fromAI('category', 'وحدة من: bedroom_set, bed, wardrobe, dresser, corner_sofa, sofa_set, dining, mirror, desk, shelves, installation, other', 'string')) }},\n  \"p_variant\": {{ JSON.stringify($fromAI('variant', 'اختياري: نوع فرعي مثل كينج، مفرد ونص، ستاندر. فاضي إذا ما في', 'string') || null) }}\n}",
+        "options": {}
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "",
+          "name": "Supabase Lemon"
+        }
+      }
+    },
+    {
+      "id": "75315ea9-d39a-4f59-8a49-ee6af5541210",
+      "name": "search_products",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        400,
+        260
+      ],
+      "parameters": {
+        "toolDescription": "يدوّر بالكتالوج على منتجات حسب الفئة أو كلمات من الوصف أو الميزانية. استعملها لما الزبون يسأل عن موديل معين أو بعت بوست. النتيجة فيها الخامة والقياس والتوفر والسعر و price_confirmed.",
+        "method": "POST",
+        "url": "https://YOUR-PROJECT.supabase.co/rest/v1/rpc/search_products",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"p_company_id\": {{ JSON.stringify($('Prepare context').first().json.company_id) }},\n  \"p_category\": {{ JSON.stringify($fromAI('category', 'اختياري: نفس فئات get_price_rules، فاضي إذا مش معروفة', 'string') || null) }},\n  \"p_query\": {{ JSON.stringify($fromAI('query', 'اختياري: كلمات من وصف المنتج مثل تخت ببلز أو خزانة قزاز', 'string') || null) }},\n  \"p_max_price\": {{ JSON.stringify($fromAI('max_price', 'ميزانية الزبون بالدينار، أو 0 إذا ما حكى', 'number') || null) }},\n  \"p_limit\": 5\n}",
+        "options": {}
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "",
+          "name": "Supabase Lemon"
+        }
+      }
+    },
+    {
+      "id": "bdc6ae00-83de-4457-8e02-14bf0b35fde8",
+      "name": "get_policy",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        540,
+        260
+      ],
+      "parameters": {
+        "toolDescription": "الجواب المعتمد لسياسة ثابتة. استعملها بدل ما تجاوب من راسك. إذا must_escalate = true احكي الجواب وحوّل.",
+        "method": "POST",
+        "url": "https://YOUR-PROJECT.supabase.co/rest/v1/rpc/get_policy",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"p_company_id\": {{ JSON.stringify($('Prepare context').first().json.company_id) }},\n  \"p_key\": {{ JSON.stringify($fromAI('key', 'وحدة من: returns, warranty, defect_broken, delivery_outside_jordan, delivery_fees, delivery_timing, payment, installments, mattress, discount, hours, location, stock, upholstery, order_status, wood_type, usd_price', 'string')) }}\n}",
+        "options": {}
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "",
+          "name": "Supabase Lemon"
+        }
+      }
+    },
+    {
+      "id": "26890101-3e38-479e-bd92-b887dae67fd1",
+      "name": "search_faq",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.1,
+      "position": [
+        680,
+        260
+      ],
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolName": "search_faq",
+        "toolDescription": "بحث بالأسئلة المتكررة للشركة. استعملها لما السؤال مش سعر مباشر ومش سياسة من قائمة get_policy. اعتمد النتيجة بس إذا بتجاوب نفس السؤال فعلاً، وانتبه لـ metadata.action و metadata.owner_confirmed.",
+        "tableName": {
+          "__rl": true,
+          "mode": "id",
+          "value": "faq_documents"
+        },
+        "topK": 3,
+        "includeDocumentMetadata": true,
+        "options": {
+          "queryName": "match_faq_documents",
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "company_id",
+                "value": "={{ $('Prepare context').first().json.company_id }}"
+              }
+            ]
+          }
+        }
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "",
+          "name": "Supabase Lemon"
+        }
+      }
+    },
+    {
+      "id": "a4936f45-0d8b-4131-b07a-6f68184a77c3",
+      "name": "Cohere embeddings",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsCohere",
+      "typeVersion": 1,
+      "position": [
+        680,
+        440
+      ],
+      "parameters": {
+        "modelName": "embed-multilingual-v3.0"
+      },
+      "credentials": {
+        "cohereApi": {
+          "id": "",
+          "name": "Cohere"
+        }
+      }
+    },
+    {
+      "id": "2d80496f-399c-467c-aa8e-0fd5f1c4b302",
+      "name": "Reply format",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        820,
+        260
+      ],
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"reply\": {\n      \"type\": \"string\",\n      \"description\": \"النص اللي بيوصل للزبون\"\n    },\n    \"action\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"answer\",\n        \"ask_clarifying\",\n        \"escalate\",\n        \"answer_then_escalate\"\n      ]\n    },\n    \"escalation\": {\n      \"type\": [\n        \"object\",\n        \"null\"\n      ],\n      \"properties\": {\n        \"reason\": {\n          \"type\": \"string\",\n          \"enum\": [\n            \"complaint\",\n            \"defect\",\n            \"replacement\",\n            \"discount\",\n            \"ready_to_order\",\n            \"delivery_timing\",\n            \"order_status\",\n            \"custom_quote\",\n            \"unknown_answer\",\n            \"angry_customer\",\n            \"human_requested\",\n            \"other\"\n          ]\n        },\n        \"priority\": {\n          \"type\": \"string\",\n          \"enum\": [\n            \"low\",\n            \"normal\",\n            \"high\"\n          ]\n        },\n        \"summary_ar\": {\n          \"type\": \"string\",\n          \"description\": \"جملتين بالعربي للمالك: شو بدو الزبون + شو جمعنا\"\n        }\n      }\n    },\n    \"prices_quoted\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"amount_jod\": {\n            \"type\": \"number\"\n          },\n          \"source_tool\": {\n            \"type\": \"string\"\n          }\n        }\n      }\n    },\n    \"confidence\": {\n      \"type\": \"number\",\n      \"minimum\": 0,\n      \"maximum\": 1\n    },\n    \"lead\": {\n      \"type\": \"object\",\n      \"description\": \"معلومات الطلب من كل المحادثة\",\n      \"properties\": {\n        \"product\": {\n          \"type\": [\n            \"string\",\n            \"null\"\n          ]\n        },\n        \"size\": {\n          \"type\": [\n            \"string\",\n            \"null\"\n          ]\n        },\n        \"color\": {\n          \"type\": [\n            \"string\",\n            \"null\"\n          ]\n        },\n        \"area\": {\n          \"type\": [\n            \"string\",\n            \"null\"\n          ]\n        },\n        \"date\": {\n          \"type\": [\n            \"string\",\n            \"null\"\n          ]\n        }\n      }\n    }\n  },\n  \"required\": [\n    \"reply\",\n    \"action\",\n    \"confidence\"\n  ]\n}"
+      }
+    },
+    {
+      "id": "07db2632-e65a-4dfe-81c4-25cbae16f99c",
+      "name": "Price & timing guard",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        540,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Price & timing guard (n8n Code node, \"Run Once for Each Item\")\n// المدخل: ناتج الـ AI Agent = { output: {...}, intermediateSteps: [{action:{tool,toolInput}, observation}] }\nconst AR = {'٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9','٫':'.'};\nconst norm = s => String(s ?? '').replace(/[٠-٩٫]/g, d => AR[d]);\nconst nums = s => (norm(s).match(/\\d+(?:\\.\\d+)?/g) || []).map(Number);\n\nconst ctx = $('Prepare context').item.json;\nconst out = $json.output || {};\nconst steps = $json.intermediateSteps || [];\nconst reply = norm(out.reply);\n\n// 1) الأرقام المسموحة = كل رقم داخل نتيجة أداة مؤكدة من صاحب المحل\nconst allowed = new Set();\nconst isTrue = v => v === true || v === 'true';\nfunction collectAll(v) {\n  if (v == null) return;\n  if (typeof v === 'number') { allowed.add(v); return; }\n  if (typeof v === 'string') { nums(v).forEach(n => allowed.add(n)); return; }\n  if (Array.isArray(v)) { v.forEach(collectAll); return; }\n  if (typeof v === 'object') Object.values(v).forEach(collectAll);\n}\nfunction walk(v) {\n  if (v == null) return;\n  if (typeof v === 'string') { try { walk(JSON.parse(v)); } catch (e) {} return; }\n  if (Array.isArray(v)) { v.forEach(walk); return; }\n  if (typeof v === 'object') {\n    const confirmed = isTrue(v.owner_confirmed) || isTrue(v.price_confirmed) || isTrue(v.metadata?.owner_confirmed);\n    if (confirmed) collectAll(v);\n    Object.values(v).forEach(walk);\n  }\n}\nsteps.forEach(s => walk(s.observation));\nnums(ctx.customer_text).forEach(n => allowed.add(n));   // أرقام الزبون نفسه (قياسات غرفته)\n\n// 2) الأرقام اللي شكلها سعر بالرد\nconst found = new Set();\nconst moneyRe = /(\\d+(?:\\.\\d+)?)\\s*(?:دينار|د\\.?أ|JD|JOD)/gi; let m;\nwhile ((m = moneyRe.exec(reply)) !== null) found.add(Number(m[1]));\nnums(reply).filter(n => n >= 20).forEach(n => found.add(n));\nconst unsupported = [...found].filter(n => !allowed.has(n));\n\n// 3) مواعيد التسليم ممنوعة\nconst timing = /(خلال|بعد|بياخد|بتاخد|بدها|بدو|بيجهز|بتجهز)\\s*(من\\s*)?\\d+\\s*(-|لـ?|الى|إلى)?\\s*\\d*\\s*(يوم|أيام|ايام|اسبوع|أسبوع|اسابيع|أسابيع)/.test(reply);\n\nconst reasons = [];\nif (unsupported.length) reasons.push('unsupported_numbers:' + unsupported.join(','));\nif (timing) reasons.push('delivery_timing_mentioned');\nconst blocked = reasons.length > 0;\n\nlet final = { ...out };\nif (blocked) {\n  final = { ...out,\n    reply: 'أهلين! عشان أعطيك معلومة دقيقة، خليني أتأكدلك من الموظفة وبترجعلك 🌿',\n    action: 'escalate',\n    escalation: { reason: 'unknown_answer', priority: 'low',\n      summary_ar: 'الفحص الآلي وقف الرد (' + reasons.join(' | ') + '). سؤال الزبون: ' + ctx.customer_text } };\n}\nif (!blocked && !['escalate','answer_then_escalate'].includes(final.action)) final.escalation = null;\n\n// ---------- 4) تحويل للعقد v1.2 ----------\n// discount_request من الراوتر = خط أحمر: دايماً تحويل\nif (ctx.discount_request && !['escalate','answer_then_escalate'].includes(final.action)) {\n  final = { ...final, action: 'escalate',\n    escalation: { reason: 'discount', priority: 'normal',\n      summary_ar: 'الزبون بيطلب خصم. رسالته: ' + ctx.customer_text } };\n}\nconst STATUS = { answer: 'success', ask_clarifying: 'needs_info', escalate: 'escalated', answer_then_escalate: 'escalated' };\nconst status = STATUS[final.action] || 'escalated';\nconst escalate = status === 'escalated';\n\n// escalation_reason بالعربي، لأنه المالك هو اللي بيقراه\nconst REASON_AR = {\n  complaint: 'شكوى', defect: 'كسر أو عيب بالقطعة', replacement: 'طلب استبدال أو إرجاع',\n  discount: 'طلب خصم أو تفاوض على السعر', ready_to_order: 'الزبون جاهز يطلب',\n  delivery_timing: 'سؤال عن موعد التسليم', order_status: 'سؤال عن طلب موجود',\n  custom_quote: 'سعر لتصميم أو قياس خاص', unknown_answer: 'ما لقيت جواب مؤكد',\n  angry_customer: 'زبون منزعج', human_requested: 'الزبون طلب يحكي مع موظف', other: 'سبب آخر',\n};\nconst esc = final.escalation || {};\nconst escalation_reason = escalate\n  ? [REASON_AR[esc.reason] || 'تحويل للمالك', esc.summary_ar].filter(Boolean).join(': ')\n  : null;\n\n// lead + price_range (data حسب القسم 4 بالعقد)\nconst L = final.lead || {};\nconst clean = v => (v === undefined || v === '' ? null : v);\nconst lead = { product: clean(L.product), size: clean(L.size), color: clean(L.color), area: clean(L.area), date: clean(L.date) };\nconst amounts = blocked ? [] : (final.prices_quoted || []).map(p => Number(p.amount_jod)).filter(n => Number.isFinite(n));\nconst price_range = amounts.length ? { min: Math.min(...amounts), max: Math.max(...amounts) } : { min: null, max: null };\n\n// sources: من وين جت المعلومة (من نتائج الأدوات نفسها، مش من كلام الموديل)\nconst sources = new Set();\nfunction src(v) {\n  if (v == null) return;\n  if (typeof v === 'string') { try { src(JSON.parse(v)); } catch (e) {} return; }\n  if (Array.isArray(v)) { v.forEach(src); return; }\n  if (typeof v === 'object') {\n    if (v.price_type !== undefined && v.id != null && v.name_ar !== undefined) sources.add('product:' + v.id);\n    else if (v.price_type !== undefined && v.id != null) sources.add('price_rule:' + v.id);\n    if (v.key && v.answer_ar !== undefined) sources.add('policy:' + v.key);\n    if (v.metadata && v.metadata.faq_id != null) sources.add('faq:' + v.metadata.faq_id);\n    Object.values(v).forEach(src);\n  }\n}\nsteps.forEach(s => src(s.observation));\n\nlet confidence = Number(final.confidence);\nif (!Number.isFinite(confidence)) confidence = 0.5;\nconfidence = Math.max(0, Math.min(1, blocked ? Math.min(confidence, 0.3) : confidence));\n\nreturn {\n  // للعقد\n  request_id: ctx.request_id,\n  agent: 'customer_service',\n  status, reply: final.reply, escalate, escalation_reason, confidence,\n  data: { lead, price_range },\n  sources: [...sources],\n  // للـ log والتقييم\n  company_id: ctx.company_id, conversation_id: ctx.conversation_id, channel: ctx.channel,\n  source: ctx.source, sub_intent: ctx.sub_intent, customer_text: ctx.customer_text,\n  internal_action: final.action,\n  prices_quoted: blocked ? [] : (final.prices_quoted || []),\n  tool_calls: steps.map(s => ({ tool: s.action?.tool, input: s.action?.toolInput })),\n  guard: { blocked, reasons, allowed: [...allowed], found: [...found] },\n  latency_ms: Date.now() - ctx.started_at,\n  agent_version: 'cs-v0.2',\n};\n"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "e9f1c70d-c351-4808-bca6-496d8451fbf4",
+      "name": "Log to Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR-PROJECT.supabase.co/rest/v1/rpc/log_cs_agent_turn",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_turn: {\n  company_id: $json.company_id, request_id: $json.request_id, conversation_id: $json.conversation_id,\n  channel: $json.channel, source: $json.source, sub_intent: $json.sub_intent,\n  customer_text: $json.customer_text, reply: $json.reply, status: $json.status,\n  internal_action: $json.internal_action, escalate: $json.escalate,\n  escalation_reason: $json.escalation_reason, confidence: $json.confidence,\n  data: $json.data, sources: $json.sources, tool_calls: $json.tool_calls,\n  guard: $json.guard, latency_ms: $json.latency_ms, agent_version: $json.agent_version\n} }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "",
+          "name": "Supabase Lemon"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// الشكل النهائي بالزبط حسب العقد v1.2 (القسم 2)\nconst g = $('Price & timing guard').item.json;\nconst out = {\n  request_id: g.request_id,\n  agent: 'customer_service',\n  status: g.status,\n  reply: g.reply,\n  escalate: g.escalate,\n  escalation_reason: g.escalation_reason,\n  confidence: g.confidence,\n  data: g.data,\n  sources: g.sources,\n};\n// channel = \"test\" (تقييم): منضيف debug عشان سكربت التقييم يقارن مع الـ labels. القنوات الحقيقية ما بتاخده.\nif (g.channel === 'test') {\n  out.debug = { action: g.internal_action, guard: { blocked: g.guard.blocked, reasons: g.guard.reasons },\n                prices_quoted: g.prices_quoted, latency_ms: g.latency_ms, agent_version: g.agent_version };\n}\nreturn out;"
+      },
+      "id": "752f3b4f-f5dd-43f1-8246-257669afe770",
+      "name": "Build contract output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        980,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// أي خطأ (طلب ناقص، Claude وقع، أداة فشلت...) ← status = \"error\" والتفاصيل بـ data.error (العقد، القاعدة 7).\n// الـ Main Agent هو اللي بيحوّل للمالك وبيكتب escalation_reason.\nconst pick = n => { try { return $(n).isExecuted ? $(n).first().json : null; } catch (e) { return null; } };\nconst w = pick('Webhook (eval / external)');\nconst raw = w ? (w.body || {}) : (pick('When called by Main Agent') || {});\nreturn $input.all().map(i => {\n  const e = i.json.error;\n  const msg = (e && (e.message || e.description)) || (typeof e === 'string' ? e : '') || i.json.message || 'unknown error';\n  return { json: {\n    request_id: raw.request_id ?? null,\n    agent: 'customer_service',\n    status: 'error',\n    reply: '',\n    escalate: false,\n    escalation_reason: null,\n    confidence: 0,\n    data: { error: String(msg) },\n    sources: [],\n  } };\n});"
+      },
+      "id": "855eb436-d308-4208-8c69-075a309eb471",
+      "name": "Build error output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        760,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "39049bee-72da-414d-a01e-81e02b26385f",
+              "leftValue": "={{ $('Webhook (eval / external)').isExecuted }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "309414a6-ad1f-49fd-960a-ca1bbd4285ac",
+      "name": "Came from webhook?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "id": "c278160c-b5b9-425d-be55-6dcf6be7a5eb",
+      "name": "Respond to webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1420,
+        -100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      }
+    },
+    {
+      "parameters": {},
+      "id": "3ccb4821-2ee4-49fb-aec1-ecd2faefa9c0",
+      "name": "Return to Main Agent",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1420,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## agent_cs — عقد الفريق v1.2\n\n**بيدخل من:** Main Agent (Execute Workflow) أو Webhook (`/webhook/lemon-cs`) للتقييم.\n**كل الداتا** بتنجاب حسب `company_id` اللي جاي بالطلب.\n**بيطلع:** `{request_id, agent, status, reply, escalate, escalation_reason, confidence, data{lead, price_range}, sources}`\n**أي خطأ** ← `status = error` و `data.error`.\n**Timeout:** Settings ← 30 ثانية.",
+        "height": 260,
+        "width": 420
+      },
+      "id": "537b9b14-e807-4020-9fe4-88ac5a3b570c",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -260,
+        -420
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook (eval / external)": {
+      "main": [
+        [
+          {
+            "node": "Prepare context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When called by Main Agent": {
+      "main": [
+        [
+          {
+            "node": "Prepare context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare context": {
+      "main": [
+        [
+          {
+            "node": "CS Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build error output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CS Agent": {
+      "main": [
+        [
+          {
+            "node": "Price & timing guard",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build error output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Price & timing guard": {
+      "main": [
+        [
+          {
+            "node": "Log to Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build error output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log to Supabase": {
+      "main": [
+        [
+          {
+            "node": "Build contract output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build contract output": {
+      "main": [
+        [
+          {
+            "node": "Came from webhook?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build error output": {
+      "main": [
+        [
+          {
+            "node": "Came from webhook?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Came from webhook?": {
+      "main": [
+        [
+          {
+            "node": "Respond to webhook",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return to Main Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "CS Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply format": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "CS Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cohere embeddings": {
+      "ai_embedding": [
+        [
+          {
+            "node": "search_faq",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_price_rules": {
+      "ai_tool": [
+        [
+          {
+            "node": "CS Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "search_products": {
+      "ai_tool": [
+        [
+          {
+            "node": "CS Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_policy": {
+      "ai_tool": [
+        [
+          {
+            "node": "CS Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "search_faq": {
+      "ai_tool": [
+        [
+          {
+            "node": "CS Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "executionTimeout": 30,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {}
+}
