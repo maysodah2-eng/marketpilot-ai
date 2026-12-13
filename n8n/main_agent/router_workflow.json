@@ -1,5 +1,5 @@
 {
-  "name": "MarketPilot — Main Agent v0.7 (Claude)",
+  "name": "MarketPilot — Main Agent v0.9 (Claude)",
   "nodes": [
     {
       "parameters": {
@@ -363,19 +363,20 @@
     },
     {
       "parameters": {
-        "workflowId": {
-          "__rl": true,
-          "value": "={{ $env.AGENT_MARKETING_WORKFLOW_ID }}",
-          "mode": "id"
-        },
+        "method": "POST",
+        "url": "={{ ($env.AGENT_MARKETING_SEO_URL || 'http://host.docker.internal:8000').replace(/\\/+$/, '') + '/agent' }}",
+        "sendHeaders": false,
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
         "options": {
-          "waitForSubWorkflow": true
+          "timeout": 30000
         }
       },
       "id": "b4",
       "name": "Agent: marketing",
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.2,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
         1780,
         140
@@ -385,19 +386,20 @@
     },
     {
       "parameters": {
-        "workflowId": {
-          "__rl": true,
-          "value": "={{ $env.AGENT_SEO_WORKFLOW_ID }}",
-          "mode": "id"
-        },
+        "method": "POST",
+        "url": "={{ ($env.AGENT_MARKETING_SEO_URL || 'http://host.docker.internal:8000').replace(/\\/+$/, '') + '/agent' }}",
+        "sendHeaders": false,
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
         "options": {
-          "waitForSubWorkflow": true
+          "timeout": 30000
         }
       },
       "id": "b5",
       "name": "Agent: seo",
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1.2,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
         1780,
         280
@@ -433,7 +435,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Build the Response to UI (CLAUDE.md §7) from the agent output / branch output.\n// Also builds `_log` (rows for mp.agent_logs / mp.escalations). `_log` is internal: \"Respond (final)\" strips it.\n// TODO: WAIT text should come from business_profile.tone (Shared rule 5)\nconst WAIT = 'شكراً لتواصلك، حوّلنا رسالتك لصاحب المحل وراح يرد عليك بأقرب وقت.';\nconst TRIGGER_AR = {\n  complaint: 'الزبون قدّم شكوى',\n  custom_size: 'الزبون بدو تفصيل أو قياس خاص',\n  order_confirmation: 'الزبون بدو يشتري أو بيسأل عن طلب أو فاتورة',\n  discount_request: 'الزبون بيطلب خصم أو تخفيض سعر',\n  low_confidence: 'النظام مش متأكد من نوع رسالة الزبون',\n  source_not_owner: 'طلب تسويق/SEO وصل من غير صاحب المحل',\n  router_escalate: 'النظام حوّل الرسالة لصاحب المحل'\n};\nconst TRIGGERS = ['discount_request', 'order_confirmation', 'complaint', 'custom_size', 'low_confidence',\n                  'router_escalate', 'agent_error', 'source_not_owner', 'agent_escalated'];   // = mp.escalations CHECK\nconst AGENT_BY_INTENT = { customer_service: 'customer_service', marketing: 'marketing', seo: 'seo' };\nconst ROUTE_BY_INTENT = { customer_service: 'cs_agent', marketing: 'marketing_agent', seo: 'seo_agent', escalate: 'owner', other: 'fallback' };\n\nconst input = $('Build agent request').first().json;\nconst norm = $('Normalize input').first().json;\nlet rt;\ntry { rt = $('Parse + map + rules').first().json; } catch (e) { rt = $('Rule route (non-text)').first().json; }\nconst out = $input.first().json;\n\nlet reply, agent = null, escalated = false, escalation_reason = null;\nlet trigger = null, agent_called = null, agent_status = null;\n\nif (out.branch) {                       // escalate / other branches (no agent called)\n  reply = out.reply;\n  if (input.intent === 'escalate') {\n    escalated = true;\n    const trig = rt.final_intent !== 'escalate' ? 'source_not_owner' : rt.escalation_trigger;\n    trigger = TRIGGERS.includes(trig) ? trig : 'router_escalate';\n    escalation_reason = TRIGGER_AR[trigger] || TRIGGER_AR.router_escalate;\n  }\n} else {                                // an agent was called\n  agent = AGENT_BY_INTENT[input.intent] ?? null;\n  agent_called = agent;\n  const valid = !out.error\n    && ['success', 'needs_info', 'escalated', 'error'].includes(out.status)\n    && out.request_id === input.request_id;\n  if (valid) agent = out.agent || agent;\n  if (!valid || out.status === 'error') {            // error / timeout / bad output\n    const detail = String(out?.error?.message ?? out?.error ?? out?.data?.error ?? 'رد غير صالح أو انتهت المهلة (30 ثانية)').slice(0, 200);\n    escalated = true;\n    escalation_reason = `الـ agent ما رد أو رجّع خطأ: ${detail}`;\n    reply = WAIT;\n    agent_status = 'error'; trigger = 'agent_error';\n  } else if (out.status === 'escalated') {\n    escalated = true;\n    escalation_reason = out.escalation_reason || 'الـ agent حوّل الرسالة لصاحب المحل';\n    reply = out.reply || WAIT;\n    agent_status = 'escalated'; trigger = input.discount_request ? 'discount_request' : 'agent_escalated';\n  } else if (Number(out.confidence) < 0.6) {          // contract: confidence < 0.6 → owner\n    escalated = true;\n    escalation_reason = `ثقة الـ agent منخفضة (${out.confidence})`;\n    reply = WAIT;\n    agent_status = out.status; trigger = 'low_confidence';\n  } else {\n    reply = out.reply;\n    agent_status = out.status;\n  }\n}\n\nconst resp = {\n  request_id: input.request_id,\n  conversation_id: input.conversation_id,\n  reply, escalated, escalation_reason, agent,\n  intent: input.intent,\n  sub_intent: input.sub_intent\n};\nconst total_latency_ms = Date.now() - norm.started_at;\n// Evaluation traffic only (channel = test): extra fields read by eval/eval_router.py\nif (norm.channel === 'test') {\n  Object.assign(resp, {\n    router: rt.router, final_intent: input.intent,\n    prompt_tokens: rt.prompt_tokens, completion_tokens: rt.completion_tokens,\n    latency_ms: rt.latency_ms, total_latency_ms, model: rt.model, provider: rt.provider ?? null\n  });\n}\n// Internal: values for mp.agent_logs (+ mp.escalations when escalated). Stripped by \"Respond (final)\".\nresp._log = {\n  request_id: input.request_id, company_id: input.company_id, conversation_id: input.conversation_id ?? null,\n  channel: input.channel, source: input.source, customer_id: norm.customer_id ?? null,\n  message_text: input.message ?? '',\n  sub_intent: input.sub_intent ?? null, intent: input.intent, discount_request: !!input.discount_request,\n  confidence: Number(rt.router?.confidence ?? 0), reason: rt.router?.reason ?? null,\n  routed_to: ROUTE_BY_INTENT[input.intent] ?? 'fallback',\n  agent: agent_called, agent_status, escalated,\n  model: rt.model ?? null, prompt_tokens: rt.prompt_tokens ?? null, completion_tokens: rt.completion_tokens ?? null,\n  latency_ms: total_latency_ms,\n  trigger, escalation_reason\n};\nreturn [{ json: resp }];"
+        "jsCode": "// Build the Response to UI (CLAUDE.md §7) from the agent output / branch output.\n// Also builds `_log` (rows for mp.agent_logs / mp.escalations). `_log` is internal: \"Respond (final)\" strips it.\n// TODO: WAIT text should come from business_profile.tone (Shared rule 5)\nconst WAIT = 'شكراً لتواصلك، حوّلنا رسالتك لصاحب المحل وراح يرد عليك بأقرب وقت.';\nconst TRIGGER_AR = {\n  complaint: 'الزبون قدّم شكوى',\n  custom_size: 'الزبون بدو تفصيل أو قياس خاص',\n  order_confirmation: 'الزبون بدو يشتري أو بيسأل عن طلب أو فاتورة',\n  discount_request: 'الزبون بيطلب خصم أو تخفيض سعر',\n  low_confidence: 'النظام مش متأكد من نوع رسالة الزبون',\n  source_not_owner: 'طلب تسويق/SEO وصل من غير صاحب المحل',\n  router_escalate: 'النظام حوّل الرسالة لصاحب المحل'\n};\nconst TRIGGERS = ['discount_request', 'order_confirmation', 'complaint', 'custom_size', 'low_confidence',\n                  'router_escalate', 'agent_error', 'source_not_owner', 'agent_escalated'];   // = mp.escalations CHECK\nconst AGENT_BY_INTENT = { customer_service: 'customer_service', marketing: 'marketing', seo: 'seo' };\nconst ROUTE_BY_INTENT = { customer_service: 'cs_agent', marketing: 'marketing_agent', seo: 'seo_agent', escalate: 'owner', other: 'fallback' };\n\nconst input = $('Build agent request').first().json;\nconst norm = $('Normalize input').first().json;\nlet rt;\ntry { rt = $('Parse + map + rules').first().json; } catch (e) { rt = $('Rule route (non-text)').first().json; }\nconst out = $input.first().json;\n\nlet reply, agent = null, escalated = false, escalation_reason = null;\nlet data = {};                          // §9 `data`: agent data only when its output is valid and status != error (never error details)\nlet trigger = null, agent_called = null, agent_status = null;\n\nif (out.branch) {                       // escalate / other branches (no agent called)\n  reply = out.reply;\n  if (input.intent === 'escalate') {\n    escalated = true;\n    const trig = rt.final_intent !== 'escalate' ? 'source_not_owner' : rt.escalation_trigger;\n    trigger = TRIGGERS.includes(trig) ? trig : 'router_escalate';\n    escalation_reason = TRIGGER_AR[trigger] || TRIGGER_AR.router_escalate;\n  }\n} else {                                // an agent was called\n  agent = AGENT_BY_INTENT[input.intent] ?? null;\n  agent_called = agent;\n  const valid = !out.error\n    && ['success', 'needs_info', 'escalated', 'error'].includes(out.status)\n    && out.request_id === input.request_id;\n  if (valid) agent = out.agent || agent;\n  if (valid && out.status !== 'error' && out.data && typeof out.data === 'object' && !Array.isArray(out.data)) {\n    const { error: _omit, ...agentData } = out.data;   // technical errors stay in the log, never in the UI response\n    data = agentData;\n  }\n  if (!valid || out.status === 'error') {            // error / timeout / bad output\n    const detail = String(out?.error?.message ?? out?.error ?? out?.data?.error ?? 'رد غير صالح أو انتهت المهلة (30 ثانية)').slice(0, 200);\n    escalated = true;\n    escalation_reason = `الـ agent ما رد أو رجّع خطأ: ${detail}`;\n    reply = WAIT;\n    agent_status = 'error'; trigger = 'agent_error';\n  } else if (out.status === 'escalated') {\n    escalated = true;\n    escalation_reason = out.escalation_reason || 'الـ agent حوّل الرسالة لصاحب المحل';\n    reply = out.reply || WAIT;\n    agent_status = 'escalated'; trigger = input.discount_request ? 'discount_request' : 'agent_escalated';\n  } else if (Number(out.confidence) < 0.6) {          // contract: confidence < 0.6 → owner\n    escalated = true;\n    escalation_reason = `ثقة الـ agent منخفضة (${out.confidence})`;\n    reply = WAIT;\n    agent_status = out.status; trigger = 'low_confidence';\n  } else {\n    reply = out.reply;\n    agent_status = out.status;\n  }\n}\n\nconst resp = {\n  request_id: input.request_id,\n  conversation_id: input.conversation_id,\n  reply, escalated, escalation_reason, agent,\n  intent: input.intent,\n  sub_intent: input.sub_intent,\n  data\n};\nconst total_latency_ms = Date.now() - norm.started_at;\n// Evaluation traffic only (channel = test): extra fields read by eval/eval_router.py\nif (norm.channel === 'test') {\n  Object.assign(resp, {\n    router: rt.router, final_intent: input.intent,\n    prompt_tokens: rt.prompt_tokens, completion_tokens: rt.completion_tokens,\n    latency_ms: rt.latency_ms, total_latency_ms, model: rt.model, provider: rt.provider ?? null\n  });\n}\n// Internal: values for mp.agent_logs (+ mp.escalations when escalated). Stripped by \"Respond (final)\".\nresp._log = {\n  request_id: input.request_id, company_id: input.company_id, conversation_id: input.conversation_id ?? null,\n  channel: input.channel, source: input.source, customer_id: norm.customer_id ?? null,\n  message_text: input.message ?? '',\n  sub_intent: input.sub_intent ?? null, intent: input.intent, discount_request: !!input.discount_request,\n  confidence: Number(rt.router?.confidence ?? 0), reason: rt.router?.reason ?? null,\n  routed_to: ROUTE_BY_INTENT[input.intent] ?? 'fallback',\n  agent: agent_called, agent_status, escalated,\n  model: rt.model ?? null, prompt_tokens: rt.prompt_tokens ?? null, completion_tokens: rt.completion_tokens ?? null,\n  latency_ms: total_latency_ms,\n  trigger, escalation_reason\n};\nreturn [{ json: resp }];"
       },
       "id": "b8",
       "name": "Build final response",

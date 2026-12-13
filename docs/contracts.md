@@ -1,4 +1,6 @@
-# MarketPilot AI — Agent Contract v1.2
+# MarketPilot AI — Agent Contract v1.3
+
+> **الحالة:** v1.3 متفق عليها (تغيير إضافي فقط): إضافة حقل `data` للرد للواجهة (قسم 9). ما تغيّر أي حقل موجود
 
 الصيغة الموحدة بين كل الـ Agents. لازم كل Agent يستقبل ويرجّع بنفس الصيغة بالزبط، حتى يزبط الدمج.
 
@@ -89,7 +91,7 @@
 2. **GitHub:** كل واحد بيشتغل على branch باسمه (`feature/<name>`)، وبيدمج بـ Pull Request
 3. **المجلدات بالـ repo:** `/n8n` للـ workflows، و`/database` للـ schema، و`/app` للواجهة، و`/eval` للاختبارات، و`/docs` للتوثيق
 4. **ممنوع** رفع رسائل الزباين على GitHub
-5. **الإصدار:** هاد الملف **v1.2**. أي تعديل بيرفع الرقم (v1.2، v2)، وبينكتب شو تغيّر
+5. **الإصدار:** هاد الملف **v1.3**. أي تعديل بيرفع الرقم (v1.3، v2)، وبينكتب شو تغيّر
 
 ## 8. الـ LLM
 
@@ -115,10 +117,12 @@
   "escalation_reason": null,
   "agent": "customer_service | marketing | seo | null",
   "intent": "customer_service | marketing | seo | escalate | other",
-  "sub_intent": "price_inquiry | complaint | ..."
+  "sub_intent": "price_inquiry | complaint | ...",
+  "data": {}
 }
 ```
 
+- `data` (**v1.3**): object، ممكن يكون فاضي. فيه `data` تبع الـ Agent (مثلاً `posts` للـ Marketing، و`lead` / `price_range` للـ CS) لما ينندهى Agent ويكون الـ output سليم و`status != "error"`؛ غير هيك `{}` (خطأ، timeout، output غلط، أو فرع `escalate` / `other`). تفاصيل الأخطاء التقنية ما بتنحط فيه أبداً (بتنسجل بالـ log بس). إضافة فقط — ما بتغيّر أي حقل ثاني
 - `intent` = الوجهة **النهائية** بعد قواعد الـ Router (خصم / ثقة منخفضة / القاعدة 9)، مش الـ intent الخام من الـ LLM
 - `escalated = true` لما: الـ Router يحوّل للمالك، أو الـ Agent يرجّع `status = "escalated"` أو `"error"`، أو الـ Agent ما رد بـ 30 ثانية أو رجّع output غلط، أو `confidence < 0.6`. وعندها `escalation_reason` بالعربي
 - `agent = null` لما ما انندهى أي Agent (`escalate` / `other`)
@@ -138,6 +142,7 @@
 
 ## سجل التغييرات
 
+- **v1.3 (متفق عليها — تغيير إضافي):** إضافة `data` (object، ممكن يكون فاضي) للرد للواجهة (قسم 9). إضافة فقط، ما بتغيّر أي حقل موجود
 - **v1.2** (= "Main Agent contract v1.1" اللي اشتغل عليه Role 2): إضافة `sub_intent` و `discount_request` و `channel = test` وشكل `attachments` للمدخلات. القواعد صارت 1-11: القاعدة 7 (الأخطاء) صارت التفاصيل بـ `data.error`، وإضافة 8 (timeout 30 ثانية) و9 (`marketing`/`seo` للمالك بس) و11 (`source = owner` من `dashboard`/`test` بس)، والقاعدة القديمة 8 ("تعديل الملف بيتبلّغ") صارت 10. إضافة قسم 9 (الرد للواجهة) وقسم 10 (ملكية الجداول)
 
 - **v1.1:** إضافة قسم الـ LLM (Anthropic، موديل واحد للكل)

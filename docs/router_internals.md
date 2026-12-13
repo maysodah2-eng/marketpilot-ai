@@ -1,9 +1,11 @@
-# MarketPilot AI — Router internals (v0.7)
+# MarketPilot AI — Router internals (v0.9)
 
-> **The shared team contract (Input / Output / Field rules / Table ownership / Response to UI) lives in `docs/contracts.md` (v1.2 — the Main Agent's "contract v1.1" is part of it). It is the source of truth.**
+> **The shared team contract (Input / Output / Field rules / Table ownership / Response to UI) lives in `docs/contracts.md` (v1.3). It is the source of truth.**
 > This file only documents the Router's internal details. If anything here conflicts with `docs/contracts.md`, `docs/contracts.md` wins.
 
 > **v0.4:** The webhook now accepts the contract v1.1 Input **and** the legacy format. `company_id` must be a UUID. `source` is validated (`owner` only from `dashboard` / `test`). The Router prompt is generic and sees `SOURCE` + the last 4 history messages. Added the owner labels `marketing_request` / `seo_request`.
+> **v0.9 (contract v1.3, accepted — additive):** the Response to UI (§9 of the team contract) gets an additive `data` field (object, may be empty) = the agent's `data` when an agent was called, its output is valid and `status != error`; `{}` otherwise (error / timeout / invalid output / escalate / other). `data.error` is stripped, error details stay in `mp.agent_logs` only. Built in `Build final response`; `Respond (final)` still strips `_log`. Customer Service is now the real `agent_cs` (Execute Workflow, `AGENT_CS_WORKFLOW_ID`); Marketing / SEO are unchanged from v0.8. Workflow renamed "Main Agent v0.9 (Claude)".
+> **v0.8:** Marketing and SEO are the real agents (Leen's Python server): `Agent: marketing` / `Agent: seo` are now HTTP Request nodes → `POST {AGENT_MARKETING_SEO_URL}/agent` (env, default `http://host.docker.internal:8000`), JSON body = the agent Input built by `Build agent request`, timeout 30 s, no `X-API-Key` header for now (`sendHeaders` off; `MARKETPILOT_API_KEY` is kept in the env but unused), On Error → Continue. `Build final response` is unchanged: an HTTP error / timeout produces `{error: ...}`, a bad body fails the `status` / `request_id` check; both → `agent_error` escalation. The Customer Service path is unchanged (stub, Execute Workflow). Workflow renamed "Main Agent v0.8 (Claude)". No change to the Router prompt or to the response to the UI.
 > **v0.7:** Prompt: stricter `customization_request` (explicit request only; "do you make something like this?" → `product_inquiry`; measurements alone → `product_specification`), wider `other` (jokes/side comments even with a place name). Per-provider Router confidence threshold (§4.3).
 > **v0.6:** The Router LLM provider is configurable: `LLM_PROVIDER=anthropic` (default, `claude-haiku-5-5`, Messages API) or `groq` (comparison). Workflow renamed "Main Agent v0.7 (Claude)"; the LLM node is `Router LLM`. Token counts are normalised to `prompt_tokens` / `completion_tokens` for both providers (Anthropic `usage.input_tokens` / `output_tokens`), so `mp.agent_logs` and the eval are unchanged. Responses for `channel = test` also carry `provider`. No contract v1.1 change.
 > **v0.5:** Every decision is logged to `mp.agent_logs` (and `mp.escalations` when escalated) **after** the reply is sent (§6). New escalation triggers `source_not_owner` and `agent_escalated` (DB migration `database/main_agent/migrations/002_escalation_triggers.sql`). New 400 validation: `channel` must be one of the 5 channels; `request_id` / `conversation_id`, if sent, must be UUIDs.
@@ -119,7 +121,7 @@ Internal trigger codes. Temporary — from the store's real messages, to be conf
 | `agent_escalated` | The agent itself returned `status = "escalated"` (if `discount_request` is true the trigger is `discount_request` instead) |
 
 An agent answering with `confidence < 0.6` is logged with trigger `low_confidence`.
-Status flow: `open` → `in_progress` → `resolved`. Full DDL: `database/main_agent/init.sql`. The `trigger` CHECK list must stay in sync with `TRIGGERS` in the "Build final response" node and with `db/migrations/`.
+Status flow: `open` → `in_progress` → `resolved`. Full DDL: `database/main_agent/init.sql`. The `trigger` CHECK list must stay in sync with `TRIGGERS` in the "Build final response" node and with `database/main_agent/migrations/`.
 
 ## 6. Logging (`mp.agent_logs`, `mp.escalations`)
 
