@@ -5,8 +5,9 @@ Where a value is looked up, first match wins:
   1. the computer's environment variables
   2. <repo>/.env                (the team's shared settings file, from .env.example)
   3. <repo>/n8n/main_agent/.env (Mays's Main Agent stack: POSTGRES_* and the n8n settings)
+  4. <repo>/Leen_Marketing_SEO/.env (the Marketing & SEO package: ANTHROPIC_API_KEY, ANTHROPIC_MODEL)
 
-Both .env files are in .gitignore. Values are only read here; they are never shown in the app.
+These .env files are in .gitignore. Values are only read here; they are never shown in the app.
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ def repo_root() -> Path | None:
 
 def _env_files() -> list[Path]:
     root = repo_root()
-    return [root / ".env", root / "n8n" / "main_agent" / ".env"] if root else []
+    return [root / ".env", root / "n8n" / "main_agent" / ".env", root / "Leen_Marketing_SEO" / ".env"] if root else []
 
 
 @lru_cache(maxsize=8)

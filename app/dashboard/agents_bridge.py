@@ -9,8 +9,12 @@ A clean interface over the official sources defined in the repo:
               Every query is filtered by company_id (contract §5 rule 2).
   * Agents:   - Marketing + SEO: the team's package in Leen_Marketing_SEO/ (marketpilot.api.dispatch),
                 called in-process, or over HTTP if MARKETPILOT_AGENTS_URL points to its Flask server.
-                It speaks its own draft contract v0.1 (agent/task/params -> status ok/needs_human/error,
-                result); this file converts it to docs/contracts.md v1.1 (§2).
+                It answers in contract v1.2 (§2). The team's company_id is linked to one of its business
+                profiles in Leen_Marketing_SEO/marketpilot/data/company_map.json; a company that is not in
+                that file gets an error, never another company's data.
+              - Customer Service (Role 3): n8n/agent_cs.json. Customers reach it through the Main Agent;
+                ask_cs_agent() calls its own webhook only to try it (channel test). What it knows
+                (prices, policies, FAQ) and its answers are read by cs_data.py.
               - Main Agent (Mays): the n8n webhook POST /webhook/main-agent (N8N_MAIN_AGENT_WEBHOOK, default
                 http://localhost:5678/webhook/main-agent). It answers in contract §9 (reply, escalated, agent,
                 intent, sub_intent); send_to_main_agent() checks that shape.
@@ -47,6 +51,7 @@ from pathlib import Path
 from contextlib import contextmanager
 from typing import Callable
 
+import cs_data
 import settings
 import team_db
 
@@ -80,6 +85,7 @@ CHANNEL_LABELS = {"instagram": "Instagram", "whatsapp": "WhatsApp", "web_chat": 
 WAITING_DB = "Waiting for the project data to be linked from the database"
 WAITING_AGENT = "Waiting for the agent function to be linked"
 NOT_AVAILABLE = "Not available in the data yet"
+NO_TEAM_PROFILE = "The Marketing & SEO agents have no profile for this company yet (company_map.json)"
 
 JORDAN_TZ = timezone(timedelta(hours=3))
 _AGENTS: dict[str, Callable[[dict], dict]] = {}
@@ -101,7 +107,7 @@ def _env(name: str) -> str:
     return settings.env(name)
 
 
-def connection_status() -> dict:
+def connection_status(company_id: str | None = None) -> dict:
     """What is connected — for the Project setup page."""
     root = _repo_root()
     return {
@@ -111,8 +117,15 @@ def connection_status() -> dict:
         "main_agent": main_agent_reachable() or "main" in _AGENTS,
         "main_agent_url": main_agent_url(),
         "team_agents": team_agents_location(),
-        "posts_csv": str(posts_csv_path() or ""),
-        "llm": bool(_env("GROQ_API_KEY") and _env("GROQ_MODEL")),
+        "team_agents_error": _TEAM_ERROR["text"],
+        "team_profile": team_profile_id(company_id) or "",
+        "posts_csv": str(posts_csv_path(company_id) or ""),
+        "llm": bool(_env("ANTHROPIC_API_KEY")),
+        "cs_data": cs_data.status(company_id),
+        "cs_agent_url": cs_agent_url(),
+        "team_server": team_server_reachable(),
+        "team_server_url": team_server_url(),
+        "agent_workflows": {k: bool(_env(name)) for k, name in AGENT_WORKFLOW_VARS.items()},
         "agents": {k: is_linked(k) for k in AGENT_KEYS},
     }
 
@@ -186,15 +199,8 @@ def project_from_company(company: dict) -> dict:
 
 
 def load_products(company_id: str) -> list[dict] | None:
-    """Products as dashboard item rows ('starting from' price = price_min, contract §6)."""
-    rows = _select(TABLES["products"], company_id)
-    if rows is None:
-        return None
-    return [{"id": i, "name": r.get("name"), "category": r.get("category") or "Other",
-             "price": _num(r.get("price_min")), "attribute": r.get("material") or r.get("description"),
-             "availability": r.get("availability") or "In stock",
-             "price_max": _num(r.get("price_max")) or None, "product_id": r.get("product_id")}
-            for i, r in enumerate(rows, 1) if r.get("name")]
+    """The catalog (Role 3's `products` + `price_rules`) as dashboard item rows. None = not connected."""
+    return cs_data.products(company_id)
 
 
 def load_faqs(company_id: str) -> list[dict] | None:
@@ -216,12 +222,12 @@ def load_agent_logs(company_id: str, limit: int = 50) -> list[dict] | None:
 
 
 def load_performance(company_id: str) -> list[dict] | None:
-    """Daily channel numbers: not in the contract / database yet, so the team's posts CSV is used."""
-    return load_posts_performance()
+    """Daily channel numbers: not in the contract / database yet, so the company's own posts CSV is used."""
+    return load_posts_performance(company_id)
 
 
 # ---------------------------------------------------------------------------
-# Team agents package: Leen_Marketing_SEO/ (Marketing + SEO), contract v0.1
+# Team agents package: Leen_Marketing_SEO/ (Marketing + SEO), contract v1.2
 # ---------------------------------------------------------------------------
 TEAM_PACKAGE_DIR = "Leen_Marketing_SEO"
 # task -> (agent, label shown in the app)   (from marketpilot.api.CAPABILITIES)
@@ -232,8 +238,12 @@ TEAM_TASKS = {
     "keyword_research": ("seo", "Keyword research"),
     "digital_presence_audit": ("seo", "Digital presence check"),
     "compare_competitors": ("seo", "Compare competitors"),
+    "website_seo": ("seo", "Website check"),
+    "search_console_performance": ("seo", "Google Search results (last 28 days)"),
 }
-_PASS_TO_TEAM_ENV = ("GROQ_API_KEY", "GROQ_MODEL", "MARKETPILOT_POSTS_CSV")  # never MARKETPILOT_LLM (mock = fake text)
+_PASS_TO_TEAM_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_MODEL")  # never MARKETPILOT_LLM (mock = fake text)
+DEFAULT_LLM_MODEL = "claude-sonnet-5-5"  # the model in Leen_Marketing_SEO/README.md and n8n/agent_cs.json
+_TEAM_ERROR = {"text": ""}  # why the package could not be loaded (shown on Project setup)
 
 
 def _team_dir() -> Path | None:
@@ -243,20 +253,41 @@ def _team_dir() -> Path | None:
 
 
 def _team_api():
-    """Import marketpilot.api from the team folder (None if the folder is not in the repo)."""
+    """Import marketpilot.api from the team folder (None if the folder is missing or cannot be loaded)."""
     folder = _team_dir()
     if folder is None:
         return None
-    for name in _PASS_TO_TEAM_ENV:  # the package reads these from the process environment
-        if not os.environ.get(name) and _env(name):
-            os.environ[name] = _env(name)
     if str(folder) not in sys.path:
         sys.path.append(str(folder))
     try:
         from marketpilot import api  # noqa: PLC0415
+        _TEAM_ERROR["text"] = ""
         return api
-    except Exception:  # noqa: BLE001 — a broken package must not break the dashboard
+    except ModuleNotFoundError as err:
+        _TEAM_ERROR["text"] = f"pip install -r Leen_Marketing_SEO/requirements.txt ({err.name})"
+    except Exception as err:  # noqa: BLE001 — a broken package must not break the dashboard
+        _TEAM_ERROR["text"] = f"{type(err).__name__}: {err}"
+    return None
+
+
+def _prepare_team_env() -> None:
+    """The package reads its AI key from the process environment. Its .env.example also turns on MARKETPILOT_LLM=mock
+    (canned captions): that is removed before every call, so the dashboard never shows made-up text."""
+    for name in _PASS_TO_TEAM_ENV:
+        if not os.environ.get(name) and _env(name):
+            os.environ[name] = _env(name)
+    if not os.environ.get("ANTHROPIC_MODEL"):
+        os.environ["ANTHROPIC_MODEL"] = DEFAULT_LLM_MODEL
+    os.environ.pop("MARKETPILOT_LLM", None)
+
+
+def team_profile_id(company_id: str | None) -> str | None:
+    """The package's business profile for a company_id ("lemon"), from its company_map.json. None = not linked.
+    It must always be sent: the package uses LeMoN's data when no company is given."""
+    if not company_id or _team_api() is None:
         return None
+    from marketpilot.contract_v12_input import _company_map  # noqa: PLC0415
+    return _company_map().get(str(company_id).lower())
 
 
 def team_agents_location() -> str:
@@ -266,33 +297,36 @@ def team_agents_location() -> str:
     return str(folder) if folder and _team_api() else ""
 
 
-def _team_dispatch(v01_request: dict) -> dict:
+def _team_dispatch(task_request: dict) -> dict:
     url = _env("MARKETPILOT_AGENTS_URL")
     if url:
         headers = {"Content-Type": "application/json"}
         if _env("MARKETPILOT_API_KEY"):
             headers["X-API-Key"] = _env("MARKETPILOT_API_KEY")
         req = urllib.request.Request(f"{url.rstrip('/')}/agent", method="POST", headers=headers,
-                                     data=json.dumps(v01_request, ensure_ascii=False).encode("utf-8"))
+                                     data=json.dumps(task_request, ensure_ascii=False).encode("utf-8"))
         with urllib.request.urlopen(req, timeout=120) as r:
             return json.loads(r.read().decode("utf-8"))
     api = _team_api()
     if api is None:
         raise RuntimeError(WAITING_AGENT)
-    import marketpilot.agents.marketing_agent  # noqa: F401,PLC0415 — loaded so _owner_strategy can reach it
-    with _owner_strategy(v01_request.get("context") or {}):
-        return api.dispatch(v01_request)
+    _prepare_team_env()
+    with _owner_strategy(task_request.get("context") or {}):
+        return api.dispatch(task_request)
 
 
 def _team_to_contract(request: dict, agent: str, task: str, resp: dict) -> dict:
-    """Convert a v0.1 response {status ok|needs_human|error, result, warnings} to contract v1.1 §2."""
-    if not isinstance(resp, dict) or resp.get("status") not in ("ok", "needs_human", "error"):
-        return _error_response(request, agent, "Invalid response from the team agent")
+    """The package's v1.2 answer (§2) + what the dashboard's cards need: the task name, the agent's notes, and one
+    entry per plan item (the package lists in data.posts only captions that need no owner check)."""
+    if problems := validate_response(resp):
+        return _error_response(request, agent, "Invalid contract output: " + "; ".join(problems))
     if resp["status"] == "error":
-        err = resp.get("error") or {}
-        return _error_response(request, agent, f"{err.get('code', 'ERROR')}: {err.get('message', '')}")
-    result, warnings = resp.get("result") or {}, resp.get("warnings") or []
-    data = {"task": task, "warnings": warnings, "requires_approval": bool(resp.get("requires_approval")), "result": result}
+        err = (resp.get("data") or {}).get("error") or "ERROR"
+        return _error_response(request, agent, f"{err.get('code', 'ERROR')}: {err.get('message', '')}"
+                               if isinstance(err, dict) else str(err))
+    result = resp.get("data") or {}
+    notes = str(resp.get("reply") or "").partition(" ملاحظات: ")[2].strip()
+    data = {"task": task, "warnings": [notes] if notes else [], "result": result}
     if agent == "marketing" and isinstance(result.get("items"), list):  # §4 Marketing: posts
         data["posts"] = [{"platform": "instagram", "caption": it.get("caption_draft") or "", "topic": it.get("topic"),
                           "format": it.get("format"), "hashtags": it.get("hashtags_suggested") or [],
@@ -300,18 +334,14 @@ def _team_to_contract(request: dict, agent: str, task: str, resp: dict) -> dict:
                           "check_reason": it.get("check_reason") if it.get("needs_owner_check") else None}
                          for it in result["items"]]
         reply = f"{len(data['posts'])} posts · {result.get('week_start')} → {result.get('week_end')}"
-    elif agent == "seo" and isinstance(result.get("keywords"), list):  # §4 SEO: keywords
-        gaps = [k["keyword"] for k in result["keywords"] if k.get("coverage") == "gap"]
+    elif task == "keyword_research" and isinstance(result.get("keywords"), list):  # §4 SEO: keywords
+        held = {h.get("keyword") for h in result.get("held_gaps") or []}  # the agent holds these until the owner confirms
+        gaps = [k["keyword"] for k in result["keywords"] if k.get("coverage") == "gap" and k["keyword"] not in held]
         data.update(keywords=[k["keyword"] for k in result["keywords"]], gaps=gaps, platforms=[], descriptions=[])
         reply = f"{len(data['keywords'])} keywords · {len(gaps)} not used in posts yet"
     else:
         reply = TEAM_TASKS.get(task, (agent, task))[1]
-    needs_human = resp["status"] == "needs_human"
-    return {"request_id": request["request_id"], "agent": agent, "status": "escalated" if needs_human else "success",
-            "reply": reply, "escalate": needs_human,
-            "escalation_reason": (warnings[-1] if warnings else "Needs a human") if needs_human else None,
-            "confidence": None,  # not reported by contract v0.1
-            "data": data, "sources": (resp.get("meta") or {}).get("tools_used", [])}
+    return resp | {"request_id": request["request_id"], "reply": reply, "data": data}
 
 
 # ---------------------------------------------------------------------------
@@ -346,59 +376,69 @@ _STRATEGY_LOCK = threading.Lock()
 def _owner_strategy(context: dict):
     """Run the in-process team package with this project's goals / paid-ads choice.
 
-    The package (Leen_Marketing_SEO, contract v0.1) still keeps them as fixed values in tools/facts.py
-    (OWNER_GOALS, USES_PAID_ADS) and does not read them from `context` yet, so they are set for the length of
-    one call and put back right after (their files are never changed). When the package reads
-    context["owner_goals"] / context["paid_ads"] itself, this does nothing harmful and can be removed."""
+    The package keeps them per company in marketing_profiles/<company>.json ("goals", "uses_paid_ads") and does not
+    read them from `context` yet, so the loaded configuration gets the owner's choice for the length of one call
+    (their files are never changed)."""
     if not context.get("owner_goals"):
         yield
         return
-    mods = [sys.modules.get(m) for m in ("marketpilot.tools.facts", "marketpilot.tools.planner",
-                                         "marketpilot.agents.marketing_agent")]
+    from marketpilot.agents import marketing_config  # noqa: PLC0415
     with _STRATEGY_LOCK:
-        saved = []
-        for mod in mods:
-            if mod is None:
-                continue
-            for attr, value in (("OWNER_GOALS", list(context["owner_goals"])), ("USES_PAID_ADS", bool(context.get("paid_ads")))):
-                if hasattr(mod, attr):
-                    saved.append((mod, attr, getattr(mod, attr)))
-                    setattr(mod, attr, value)
+        original = marketing_config.load_marketing_config
+
+        def with_owner_choice(*args, **kwargs):
+            return original(*args, **kwargs) | {"goals": list(context["owner_goals"]),
+                                                "uses_paid_ads": bool(context.get("paid_ads"))}
+
+        marketing_config.load_marketing_config = with_owner_choice
         try:
             yield
         finally:
-            for mod, attr, value in saved:
-                setattr(mod, attr, value)
+            marketing_config.load_marketing_config = original
 
 
 def call_team_task(company_id: str, task: str, params: dict | None = None, context: dict | None = None,
                    message: str = "") -> dict:
-    """Run one task of the team's Marketing/SEO package and return a contract v1.1 output."""
+    """Run one task of the team's Marketing/SEO package and return a contract v1.2 output."""
     agent = TEAM_TASKS[task][0]
     request = new_request(company_id, message or task, intent=agent)
     if not is_linked(agent):
         return _error_response(request, agent, WAITING_AGENT)
-    v01 = {"request_id": request["request_id"][:8], "agent": agent, "task": task,
-           "params": params or {}, "context": context or {}}
+    profile_id = team_profile_id(company_id)
+    if not profile_id:
+        return _error_response(request, agent, NO_TEAM_PROFILE)
+    params = dict(params or {}) | {"company_id": profile_id}
+    if task == "search_console_performance":  # Google publishes these numbers with a delay of about 3 days
+        today = datetime.now(JORDAN_TZ).date()
+        params.setdefault("start_date", (today - timedelta(days=30)).isoformat())
+        params.setdefault("end_date", (today - timedelta(days=3)).isoformat())
+    task_request = {"request_id": request["request_id"], "agent": agent, "task": task, "params": params, "context": context or {}}
     try:
-        resp = _team_to_contract(request, agent, task, _team_dispatch(v01))
+        resp = _team_to_contract(request, agent, task, _team_dispatch(task_request))
     except Exception as err:  # noqa: BLE001
         resp = _error_response(request, agent, f"{type(err).__name__}: {err}")
     resp.setdefault("created_at", now_iso())
     return resp
 
 
-def posts_csv_path() -> Path | None:
-    api = _team_api()
-    path = _env("MARKETPILOT_POSTS_CSV") or (api.default_posts_csv() if api else None)
-    return Path(path) if path and Path(path).is_file() else None
+def posts_csv_path(company_id: str | None) -> Path | None:
+    """The posts file named in the company's own profile. Another company never gets LeMoN's file."""
+    profile_id = team_profile_id(company_id)
+    if not profile_id:
+        return None
+    from marketpilot.profiles import load_profile, resolve_data_path  # noqa: PLC0415
+    try:
+        path = Path(resolve_data_path(load_profile(profile_id), "posts_csv", must_exist=False))
+    except (ValueError, LookupError, OSError):
+        return None
+    return path if path.is_file() else None
 
 
-def load_posts_performance() -> list[dict] | None:
-    """Daily Instagram numbers from the team's posts CSV (None if the file is not there).
+def load_posts_performance(company_id: str | None) -> list[dict] | None:
+    """Daily Instagram numbers from the company's posts CSV (None if there is no file for it).
     Views by post type; interactions = likes + comments + saves + shares. Followers are not in this file."""
-    path = posts_csv_path()
-    if path is None or _team_api() is None:
+    path = posts_csv_path(company_id)
+    if path is None:
         return None
     try:
         from marketpilot.tools.data_loader import load_posts  # noqa: PLC0415 — the team's own validated reader
@@ -473,8 +513,32 @@ def is_linked(agent: str) -> bool:
 
 
 DEFAULT_MAIN_AGENT_URL = "http://localhost:5678/webhook/main-agent"  # docs/HANDOFF_ROLE5.md §3
+CS_NOT_ACTIVE = "n8n is running, but the agent_cs workflow is not active yet (HTTP 404)"
 UI_REPLY_FIELDS = ("request_id", "conversation_id", "reply", "escalated", "escalation_reason", "agent", "intent", "sub_intent")
 _REACH: dict = {"at": 0.0, "url": "", "ok": False}
+# n8n/main_agent/.env: which workflow the Router runs for each agent (a stub or the real one)
+# Since Main Agent v0.8 only Customer Service is an n8n workflow; Marketing and SEO are called on Leen's server (below).
+AGENT_WORKFLOW_VARS = {"customer_service": "AGENT_CS_WORKFLOW_ID"}
+DEFAULT_TEAM_SERVER = "http://localhost:8000"  # docs/RUN_LOCAL.md §5
+_SERVER_OK: dict = {"at": 0.0, "url": "", "ok": False}
+
+
+def team_server_url() -> str:
+    """Leen's Marketing/SEO server, the one the Main Agent calls. n8n's name for this computer -> localhost."""
+    url = _env("AGENT_MARKETING_SEO_URL") or DEFAULT_TEAM_SERVER
+    return url.replace("host.docker.internal", "localhost").rstrip("/")
+
+
+def team_server_reachable() -> bool:
+    url = team_server_url()
+    if _SERVER_OK["url"] != url or time.time() - _SERVER_OK["at"] > 15:
+        try:
+            with urllib.request.urlopen(f"{url}/health", timeout=2) as r:
+                ok = r.status == 200
+        except Exception:  # noqa: BLE001 — not started yet
+            ok = False
+        _SERVER_OK.update(at=time.time(), url=url, ok=ok)
+    return _SERVER_OK["ok"]
 
 
 def main_agent_url() -> str:
@@ -483,6 +547,11 @@ def main_agent_url() -> str:
     if base := _env("N8N_BASE_URL"):
         return base.rstrip("/") + "/webhook/main-agent"
     return DEFAULT_MAIN_AGENT_URL
+
+
+def cs_agent_url() -> str:
+    """The Customer Service agent's own webhook (n8n/agent_cs.json), on the same n8n as the Main Agent."""
+    return _env("N8N_CS_AGENT_WEBHOOK") or urllib.parse.urljoin(main_agent_url(), "/webhook/lemon-cs")
 
 
 def main_agent_reachable() -> bool:
@@ -501,8 +570,8 @@ def main_agent_reachable() -> bool:
     return reachable
 
 
-def _post_webhook(payload: dict) -> dict:
-    req = urllib.request.Request(main_agent_url(), method="POST",
+def _post_webhook(payload: dict, url: str = "") -> dict:
+    req = urllib.request.Request(url or main_agent_url(), method="POST",
                                  data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
                                  headers={"Content-Type": "application/json; charset=utf-8"})
     with urllib.request.urlopen(req, timeout=60) as r:
@@ -552,6 +621,41 @@ def send_to_main_agent(company_id: str, message: str, channel: str = "dashboard"
     if problems:
         return {"ok": False, "error": "Invalid Main Agent reply: " + "; ".join(problems)}
     return resp | {"ok": True, "stub": str(resp.get("reply") or "").lstrip().startswith("[STUB]")}
+
+
+def reply_result(request: dict, reply: dict) -> dict | None:
+    """The agent's `data` in a Main Agent reply (contract v1.3 §9) -> what the result cards understand.
+    From the chat, Leen's agents answer with captions (marketing) or keywords (SEO). None = nothing to show."""
+    data, agent = reply.get("data") or {}, reply.get("agent")
+    if agent == "marketing" and isinstance(data.get("items"), list):
+        task = "write_captions"
+    elif agent == "seo" and isinstance(data.get("keywords"), list) and data["keywords"] \
+            and all(isinstance(k, dict) and k.get("keyword") for k in data["keywords"]):
+        task = "keyword_research"
+    elif agent == "marketing" and data.get("posts"):  # only the plain §4 shape
+        return {"request_id": reply["request_id"], "agent": agent, "status": "success", "reply": reply["reply"],
+                "confidence": None, "sources": [], "escalate": bool(reply.get("escalated")),
+                "escalation_reason": reply.get("escalation_reason"), "data": data}
+    else:
+        return None
+    output = {"request_id": reply["request_id"], "agent": agent, "status": "escalated" if reply.get("escalated") else "success",
+              "reply": reply["reply"], "confidence": None, "sources": [], "data": data,
+              "escalate": bool(reply.get("escalated")), "escalation_reason": reply.get("escalation_reason")}
+    result = _team_to_contract({"request_id": reply["request_id"]} | request, agent, task, output)
+    return (result | {"confidence": None}) if result["status"] != "error" else None  # §9 has no confidence: not invented
+
+
+def short_reply(reply: dict) -> str:
+    """Leen's replies end with long technical notes (docs/limitations.md): the chat shows the text before them."""
+    return str(reply.get("reply") or "").partition(" ملاحظات: ")[0].strip()
+
+
+def price_text(data: dict | None) -> str:
+    """Customer Service `data.price_range` as "900 - 1200 JOD" ("" when the agent gave no price)."""
+    price = (data or {}).get("price_range") or {}
+    numbers = [f"{float(v):g}" for v in dict.fromkeys([price.get("min"), price.get("max")])
+               if isinstance(v, (int, float)) and not isinstance(v, bool)] if isinstance(price, dict) else []
+    return f"{' - '.join(numbers)} JOD" if numbers else ""
 
 
 def _ui_reply_to_output(request: dict, reply: dict, agent: str) -> dict:
@@ -605,6 +709,30 @@ def run_customer_service(company_id: str, message: str, channel: str = "web_chat
                          conversation_id: str | None = None, history: list | None = None) -> dict:
     return run_agent("customer_service", new_request(company_id, message, "customer_service", channel=channel,
                                                      source="customer", conversation_id=conversation_id, history=history))
+
+
+def ask_cs_agent(company_id: str, message: str, conversation_id: str | None = None, history: list | None = None) -> dict:
+    """Try the Customer Service agent by itself, without the Router. Only as a test (channel test): real customers go
+    through the Main Agent. Returns the same keys as send_to_main_agent() + confidence and sources. Never raises."""
+    request = new_request(company_id, message, "customer_service", channel="test", source="customer",
+                          conversation_id=conversation_id, history=history)
+    try:
+        resp = _post_webhook(request, cs_agent_url())
+    except urllib.error.HTTPError as err:
+        return {"ok": False, "error": CS_NOT_ACTIVE if err.code == 404 else f"HTTP {err.code}"}
+    except Exception:  # noqa: BLE001 — n8n off, timeout, bad JSON
+        return {"ok": False, "error": "The Customer Service agent did not answer"}
+    if isinstance(resp, list) and len(resp) == 1:
+        resp = resp[0]
+    if problems := validate_response(resp):
+        return {"ok": False, "error": "Invalid contract output: " + "; ".join(problems)}
+    if resp["status"] == "error":
+        return {"ok": False, "error": str((resp.get("data") or {}).get("error") or "Error")}
+    return {"ok": True, "stub": str(resp.get("reply") or "").lstrip().startswith("[STUB]"), "request_id": resp["request_id"],
+            "conversation_id": conversation_id, "reply": resp["reply"], "escalated": bool(resp["escalate"]),
+            "escalation_reason": resp.get("escalation_reason"), "agent": "customer_service", "intent": "customer_service",
+            "sub_intent": None, "confidence": resp.get("confidence"), "sources": resp.get("sources") or [],
+            "data": resp.get("data") or {}}
 
 
 def run_seo(company_id: str, brief: str = "", task: str = "keyword_research", params: dict | None = None,
@@ -706,8 +834,14 @@ def sync_project(project: dict) -> list[str]:
         changes.append("agents")
     seen = meta.setdefault("db_seen", {})
     db = team_db.ok() or bool(_env("SUPABASE_URL") and _db_key())
-    products = load_products(cid) if (db and not team_db.ok()) else None  # no products table in mp yet (Role 3)
-    for key, rows in (("items", products), ("performance", load_performance(cid))):
+    performance = load_performance(cid)
+    if performance is None and _team_api() and not team_profile_id(cid) and seen.pop("performance", None):
+        project["performance"] = []  # numbers read earlier from a file that does not belong to this company
+        changes.append("performance")
+    # an empty catalog counts as missing, so it never wipes the products typed in the app
+    products = load_products(cid)
+    meta["catalog_empty"] = products == []  # connected, but no products added there yet
+    for key, rows in (("items", products or None), ("performance", performance)):
         if rows is None:
             missing.append(key)
             continue

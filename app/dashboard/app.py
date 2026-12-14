@@ -8,6 +8,7 @@ from pathlib import Path
 
 import streamlit as st
 
+import instagram
 from data import data_loader
 from utils import i18n, project_dialogs, state, ui
 from utils.i18n import t
@@ -18,6 +19,14 @@ ASSETS = Path(__file__).resolve().parent / "assets"
 st.set_page_config(page_title="MarketPilot AI", page_icon=str(ASSETS / "icon.svg"), layout="wide")
 i18n.lang()          # read the saved language (عربي / English) once
 ui.inject_css()      # styles (+ right-to-left rules when Arabic)
+
+
+@st.cache_resource(show_spinner=False)  # once for the whole app, not once per visitor
+def _daily_followers():
+    return instagram.start_daily_reader()  # reads the follower count every day (does nothing without INSTAGRAM_TOKEN)
+
+
+_daily_followers()
 
 # ---------------- Not logged in -> only the login / sign-up screen ----------------
 if "user" not in st.session_state:

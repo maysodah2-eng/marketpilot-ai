@@ -131,6 +131,22 @@ button[data-testid="stBaseButton-secondary"]:hover, button[data-testid="stBaseBu
 button[data-testid="stBaseButton-tertiary"] {color: var(--mp-ink-2);}
 button[data-testid="stBaseButton-tertiary"]:hover {color: var(--mp-primary);}
 button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {outline: none; box-shadow: var(--mp-ring) !important;}
+.mp-verdict {display: flex; gap: 14px; align-items: center; padding: 14px 18px; margin: 4px 0 8px; border-radius: 14px; border: 1px solid;}
+.mp-verdict.amber {background: #FEF3C7; color: #78350F; border-color: #FDE68A;}
+.mp-verdict.green {background: var(--mp-good-soft); color: var(--mp-good); border-color: #A7F3D0;}
+.mp-verdict.sky {background: #E0F2FE; color: #075985; border-color: #B9E2FA;}
+.mp-verdict-t {font-weight: 800; font-size: 1.08rem; line-height: 1.5;}
+.mp-verdict-s {font-size: .92rem; line-height: 1.6;}
+.mp-ins-h {display: flex; align-items: center; gap: 10px; margin: 14px 0 4px; font-weight: 800;}
+.mp-ins-ul {margin: 0 0 6px !important; padding-inline-start: 22px !important;}
+.mp-ins-ul li {text-align: start !important; line-height: 1.75; margin-bottom: 8px;}
+.mp-ins-fix {display: flex; gap: 5px; align-items: center; font-weight: 700; font-size: .92rem; color: var(--mp-primary);}
+.mp-ins-why {font-size: .88rem; line-height: 1.7;}
+.mp-step {min-height: 132px; margin-bottom: 6px;}
+.mp-step-h {display: flex; align-items: center; gap: 10px; margin-bottom: 8px;}
+.mp-step-t {font-weight: 800; line-height: 1.35;}
+.mp-step-d {font-size: .9rem; line-height: 1.6; opacity: .78;}
+.mp-step-note {display: flex; align-items: center; gap: 5px; margin-top: 6px; font-size: .82rem; font-weight: 700; color: var(--mp-primary);}
 [data-testid="stPageLink"] a {background: var(--mp-lime); border-radius: 999px; box-shadow: 0 8px 18px -10px rgba(122,158,0,.9);}
 [data-testid="stPageLink"] a span {color: var(--mp-primary-dark); font-weight: 800;}
 
@@ -276,6 +292,8 @@ div[data-testid="stAlert"]:has([data-testid="stAlertContentError"]) [data-testid
 .mp-list {list-style: none; padding: 0; margin: .2rem 0 .4rem;}
 .mp-list li {display: flex; gap: 10px; align-items: flex-start; padding: 10px 2px; border-bottom: 1px dashed var(--mp-line); line-height: 1.65;}
 .mp-list li:last-child {border-bottom: none;}
+.mp-list li > div {flex: 1; min-width: 0; text-align: start;}
+.mp-list li > .mp-chip {flex: none;}
 .mp-list .mp-li-t {font-weight: 600; color: var(--mp-ink); unicode-bidi: plaintext;}
 .mp-list .mp-li-s {color: var(--mp-ink-3); font-size: .83rem; unicode-bidi: plaintext;}
 .mp-note {display: flex; gap: 8px; align-items: flex-start; color: var(--mp-ink-2); font-size: .84rem; line-height: 1.65;
