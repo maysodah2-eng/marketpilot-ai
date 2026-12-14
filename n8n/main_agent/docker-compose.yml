@@ -27,6 +27,8 @@ services:
         condition: service_healthy
     ports:
       - "5678:5678"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # Linux/server: reach Leen's agents on the host (already built in on Docker Desktop)
     environment:
       DB_TYPE: postgresdb
       DB_POSTGRESDB_HOST: postgres
@@ -44,6 +46,8 @@ services:
       AGENT_CS_WORKFLOW_ID: ${AGENT_CS_WORKFLOW_ID:-}
       AGENT_MARKETING_WORKFLOW_ID: ${AGENT_MARKETING_WORKFLOW_ID:-}
       AGENT_SEO_WORKFLOW_ID: ${AGENT_SEO_WORKFLOW_ID:-}
+      AGENT_MARKETING_SEO_URL: ${AGENT_MARKETING_SEO_URL:-http://host.docker.internal:8000}   # Leen's Marketing/SEO Python server (POST <url>/agent)
+      MARKETPILOT_API_KEY: ${MARKETPILOT_API_KEY:-}   # reserved for later (X-API-Key header is currently OFF)
       NODE_EXTRA_CA_CERTS: ${NODE_EXTRA_CA_CERTS:-}   # dev machines with HTTPS-scanning antivirus only
       ROUTER_CONFIDENCE_THRESHOLD_ANTHROPIC: ${ROUTER_CONFIDENCE_THRESHOLD_ANTHROPIC:-0.5}
       ROUTER_CONFIDENCE_THRESHOLD_GROQ: ${ROUTER_CONFIDENCE_THRESHOLD_GROQ:-0.6}
