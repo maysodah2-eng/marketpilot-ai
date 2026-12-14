@@ -121,7 +121,7 @@ with st.container(key="card_profile"):
                 st.rerun()
 
 # ====================================================== team connections (agents_bridge.py + team_db.py)
-conn = agents_bridge.connection_status()
+conn = agents_bridge.connection_status(profile.get("company_id"))
 db = conn["database_info"]
 cid = profile.get("company_id")
 with st.expander(t("Team connections"), icon=":material/hub:", expanded=bool(cid)):
@@ -129,11 +129,16 @@ with st.expander(t("Team connections"), icon=":material/hub:", expanded=bool(cid
         (db["ok"], t("Team database (PostgreSQL · schema mp)"), t(db["reason"])),
         (bool(db["tables"].get("business_profile")), t("Dashboard tables (business_profile, conversations, messages)"),
          "database/dashboard/001_role5_tables.sql"),
-        (conn["main_agent"], t("Main Agent (n8n webhook)"), conn["main_agent_url"]),
-        (bool(agents_bridge.settings.env("ANTHROPIC_API_KEY")), t("Main Agent's AI key"), "ANTHROPIC_API_KEY · n8n/main_agent/.env"),
-        (bool(conn["team_agents"]), t("Marketing & SEO agents"), "Leen_Marketing_SEO/"),
+        (conn["main_agent"], t("n8n is running (Main Agent address)"), conn["main_agent_url"]),
+        (conn["llm"], t("AI key for all the agents"), "ANTHROPIC_API_KEY · n8n/main_agent/.env"),
+        (all(conn["agent_workflows"].values()), t("Agents linked to the Main Agent"),
+         " · ".join(agents_bridge.AGENT_WORKFLOW_VARS[k] for k, ok in conn["agent_workflows"].items() if not ok)
+         or "n8n/main_agent/.env"),
+        (conn["cs_data"]["ok"], t("Customer service data (prices, policies, FAQ)"), t(conn["cs_data"]["reason"])),
+        (bool(conn["team_agents"]), t("Marketing & SEO agents"), conn["team_agents_error"] or "Leen_Marketing_SEO/"),
+        (bool(conn["team_profile"]), t("This company's profile for Marketing & SEO"),
+         conn["team_profile"] or "Leen_Marketing_SEO/marketpilot/data/company_map.json"),
         (bool(conn["posts_csv"]), t("Instagram posts file"), "05_Marketing/6a_posts_last_6_months.csv"),
-        (conn["llm"], t("Captions AI key"), "GROQ_API_KEY + GROQ_MODEL · .env"),
     ]
     for ok, label, detail in checks:
         icon = ":green[:material/check_circle:]" if ok else ":gray[:material/radio_button_unchecked:]"

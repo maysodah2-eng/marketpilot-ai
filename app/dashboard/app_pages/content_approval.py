@@ -237,13 +237,15 @@ with st.expander(t("Ask an agent"), icon=":material/smart_toy:"):
             if resp["status"] == "error":
                 st.warning(t(resp.get("escalation_reason") or "Error"), icon=":material/hourglass_empty:")
             else:
-                st.success(f"{t(agents_bridge.AGENT_LABELS.get(resp['agent'], resp['agent']))}: {resp.get('reply', '')}",
+                st.success(f"{t(agents_bridge.AGENT_LABELS.get(resp['agent'], resp['agent']))}: {t(resp.get('reply', ''))}",
                            icon=":material/task_alt:")
+                if resp.get("escalate"):  # the agent itself says its result needs the owner's check
+                    st.warning(t("Needs your decision: {reason}", reason=resp["escalation_reason"]), icon=":material/priority_high:")
                 results.render(resp)
 
 
 # ---------------- Chat with the Main Agent (n8n webhook, contract §9; history kept in mp.messages) ----------------
-MODES = {"owner": "Ask as the owner", "customer": "Try it as a customer (test)"}
+MODES = {"owner": "Ask as the owner", "customer": "Try it as a customer (test)", "cs": "Customer service only (test)"}
 with st.expander(t("Chat with the Main Agent"), icon=":material/forum:"):
     if not cid:
         st.info(t("Link this project to a company in Project setup → Team connections first."), icon=":material/link_off:")
@@ -274,13 +276,20 @@ with st.expander(t("Chat with the Main Agent"), icon=":material/forum:"):
             role = "owner" if mode == "owner" else "customer"
             chat["messages"].append({"role": role, "text": prompt})
             with st.spinner(t("The Main Agent is thinking…")):
-                reply = agents_bridge.send_to_main_agent(cid, prompt, channel, source, chat["conversation_id"], history)
+                if mode == "cs":
+                    reply = agents_bridge.ask_cs_agent(cid, prompt, chat["conversation_id"], history)
+                else:
+                    reply = agents_bridge.send_to_main_agent(cid, prompt, channel, source, chat["conversation_id"], history)
             if not reply["ok"]:
                 chat["messages"].append({"role": "agent", "text": "⚠️ " + t(reply["error"])})
             else:
                 bits = [t(agents_bridge.AGENT_LABELS.get(reply["agent"], "Main Agent")), reply.get("sub_intent") or ""]
                 if reply["escalated"]:
                     bits.append(t("sent to the owner: {why}", why=reply.get("escalation_reason") or ""))
+                if reply.get("confidence") is not None:
+                    bits.append(t("Confidence {c:.0%}", c=float(reply["confidence"])))
+                if reply.get("sources"):
+                    bits.append(f"{t('Sources')}: {', '.join(reply['sources'])}")
                 if reply.get("stub"):
                     bits.append(t("this agent is still a test version (stub)"))
                 chat["messages"].append({"role": "agent", "text": reply["reply"], "meta": " · ".join(b for b in bits if b)})

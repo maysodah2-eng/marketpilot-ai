@@ -66,9 +66,12 @@ def status(refresh: bool = False) -> dict:
         try:
             with _connect() as conn:
                 rows = conn.execute("SELECT table_name FROM information_schema.tables WHERE table_schema = 'mp'").fetchall()
+                # Role 3's customer service tables, when they live in this database too (read by cs_data.py)
+                cs = conn.execute("SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' "
+                                  "AND column_name = 'company_id'").fetchall()
             names = {r["table_name"] for r in rows}
             tables = {t: t in names for t in ("companies", "agent_logs", "escalations", "business_profile", "conversations", "messages")}
-            value = {"ok": tables["companies"], "tables": tables,
+            value = {"ok": tables["companies"], "tables": tables, "cs_tables": {r["table_name"] for r in cs},
                      "reason": "Connected" if tables["companies"] else "Connected, but the mp tables are missing (init.sql)"}
         except Exception as err:  # noqa: BLE001
             value = {"ok": False, "reason": "Cannot reach the database (is Docker running?)", "tables": {}, "error": type(err).__name__}

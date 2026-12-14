@@ -8,6 +8,7 @@ import pandas as pd
 import streamlit as st
 
 import agents_bridge
+import cs_data
 from data import data_loader
 from data.mock_data import AVAILABILITY_OPTIONS, NOTE_TAGS
 from utils import state, ui
@@ -23,7 +24,9 @@ ui.page_header(t("Data input"), t("Add your {items}, daily numbers and notes. Ev
 # Linked to a company? Say where the data comes from (no invented numbers).
 if profile.get("company_id"):
     missing = project["meta"].get("missing", [])
-    if "items" in missing:
+    if project["meta"].get("catalog_empty"):
+        st.caption(":material/database: " + t("The team database is connected, but its product list is still empty. You can add products here."))
+    elif "items" in missing:
         st.info(f"{lbl['items']}: {t(agents_bridge.WAITING_DB)}", icon=":material/hourglass_empty:")
     else:
         st.caption(":material/database: " + t("Products are read from the database. A database change replaces edits made here."))
@@ -32,8 +35,9 @@ if profile.get("company_id"):
     elif "performance" in missing:
         st.caption(f"{t('Daily numbers')}: {t(agents_bridge.NOT_AVAILABLE)}")
 
-tab_items, tab_perf, tab_notes = st.tabs([
+tab_items, tab_perf, tab_notes, tab_cs = st.tabs([
     f":material/inventory_2: {lbl['items']}", f":material/insights: {t('Daily numbers')}", f":material/sticky_note_2: {t('Notes')}",
+    f":material/support_agent: {t('Prices & policies')}",
 ])
 
 # =================================================================== ITEMS
@@ -188,6 +192,45 @@ with tab_notes:
             project["notes"] = [x for x in project["notes"] if x["id"] != n["id"]]
             state.save(t("Note deleted"))
             st.rerun()
+
+# =================================================================== PRICES & POLICIES (Customer Service agent, read only)
+with tab_cs:
+    cid = profile.get("company_id")
+    rules, rule_texts = cs_data.price_rules(cid), cs_data.policies(cid)
+    st.caption(t("What the Customer Service agent may tell customers. It only says what you confirmed; the rest it sends to you."))
+    if not cid:
+        st.info(t("Link this project to a company in Project setup → Team connections first."), icon=":material/link_off:")
+    elif rules is None or rule_texts is None:
+        st.info(t(cs_data.status(cid)["reason"]), icon=":material/hourglass_empty:")
+    else:
+        waiting = [r for r in rules + rule_texts if not r.get("owner_confirmed")]
+        faqs = cs_data.faq_count(cid)
+        st.markdown("<div class='mp-stats'>" + "".join(
+            f"<div class='mp-stat'><div class='mp-stat-l'>{ui.esc(label)}</div><div class='mp-stat-v'><bdi>{ui.esc(v)}</bdi></div></div>"
+            for label, v in [(t("Prices"), len(rules)), (t("Policies"), len(rule_texts)),
+                             (t("Saved questions"), "—" if faqs is None else faqs), (t("Not confirmed yet"), len(waiting))])
+            + "</div>", unsafe_allow_html=True)
+        ui.section(t("Prices"), icon_name="sell", tone="amber")
+        if rules:
+            st.dataframe(pd.DataFrame(rules).reindex(columns=["category", "variant", "size_desc", "price_min_jod", "price_max_jod",
+                                                              "notes_ar", "owner_confirmed"]),
+                         hide_index=True, width="stretch",
+                         column_config={"category": t("Category"), "variant": t("Variant"), "size_desc": t("Size"),
+                                        "price_min_jod": st.column_config.NumberColumn(t("From (JOD)"), format="%.0f"),
+                                        "price_max_jod": st.column_config.NumberColumn(t("To (JOD)"), format="%.0f"),
+                                        "notes_ar": st.column_config.TextColumn(t("Note"), width="medium"),
+                                        "owner_confirmed": st.column_config.CheckboxColumn(t("Confirmed"))})
+        else:
+            st.caption(t("Nothing here yet."))
+        ui.section(t("Policies"), icon_name="gavel", tone="sky")
+        if rule_texts:
+            st.dataframe(pd.DataFrame(rule_texts).reindex(columns=["topic_ar", "answer_ar", "must_escalate", "owner_confirmed"]),
+                         hide_index=True, width="stretch",
+                         column_config={"topic_ar": t("Topic"), "answer_ar": st.column_config.TextColumn(t("Approved answer"), width="large"),
+                                        "must_escalate": st.column_config.CheckboxColumn(t("Sent to you")),
+                                        "owner_confirmed": st.column_config.CheckboxColumn(t("Confirmed"))})
+        else:
+            st.caption(t("Nothing here yet."))
 
 # =================================================================== IMPORT / EXPORT (folded away)
 st.write("")

@@ -1,7 +1,7 @@
 """
 Readable views of what the team's agents return (Ask an agent, on Content approval).
 
-Input: one contract v1.1 output from agents_bridge (resp["data"]["result"] holds the
+Input: one contract v1.2 output from agents_bridge (resp["data"]["result"] holds the
 agent's own result). Each task gets a small, clean layout: key numbers, a table, a
 checklist. The raw JSON stays available, folded away, for the team.
 Only real values from the agent are shown; nothing is invented.
@@ -89,12 +89,16 @@ def _plan(r: dict) -> None:
 
 def _keywords(r: dict) -> None:
     kws = r.get("keywords", [])
-    gaps = r.get("gaps", [])
+    held = [h.get("keyword", "") for h in r.get("held_gaps", [])]
+    gaps = [g for g in r.get("gaps", []) if g not in held]
     tags = r.get("hashtags") or {}
     _stats([(t("Keywords"), len(kws)), (t("Not used in posts yet"), len(gaps)),
             (t("Posts without hashtags"), f"{tags.get('posts_without_hashtags', '—')} / {tags.get('posts', '—')}")])
     if gaps:
         st.markdown(f"**{ui.esc(t('Keywords missing from your posts'))}**<br>" + "".join(_chip(g, "amber") for g in gaps),
+                    unsafe_allow_html=True)
+    if held:
+        st.markdown(f"**{ui.esc(t('Waiting for you to confirm you offer them'))}**<br>" + "".join(_chip(h, "gray") for h in held),
                     unsafe_allow_html=True)
     _table(kws, {"keyword": "Keyword", "type": "Type", "intent": "Intent", "coverage": "Coverage", "posts_mentioning": "Posts"})
     if tags.get("top"):
@@ -127,11 +131,29 @@ def _competitors(r: dict) -> None:
         _notes(r["how_to_collect"])
 
 
+def _website(r: dict) -> None:
+    findings = r.get("findings") or {}
+    _stats([(t("Website"), r.get("website_url") or "—"), (t("Status"), t(r.get("audit_status") or "—"))])
+    if r.get("note"):
+        _notes([t(r["note"])])
+    _table([{"check": k.replace("_", " "), "status": str(v.get("status", "")), "value": str(v.get("value", ""))[:200]}
+            for k, v in findings.items() if isinstance(v, dict)], {"check": "Check", "status": "Status", "value": "Found"})
+
+
+def _search_console(r: dict) -> None:
+    rows = r.get("rows", [])
+    _stats([(t("Search words"), len(rows)), (t("Clicks"), f"{sum(x.get('clicks', 0) for x in rows):,.0f}"),
+            (t("Times shown"), f"{sum(x.get('impressions', 0) for x in rows):,.0f}")])
+    _table(rows, {"query": "Keyword", "clicks": "Clicks", "impressions": "Times shown", "ctr_percent": "Click rate %",
+                  "position": "Average position"}, "clicks")
+
+
 # each kind of result gets its own icon + color band, so the user sees at a glance what it is
 TASK_LOOK = {
     "write_captions": ("edit_calendar", "indigo"), "plan_content": ("calendar_month", "indigo"),
     "analyze_performance": ("insights", "violet"), "keyword_research": ("key", "amber"),
     "digital_presence_audit": ("verified", "sky"), "compare_competitors": ("groups", "rose"),
+    "website_seo": ("language", "sky"), "search_console_performance": ("travel_explore", "teal"),
 }
 
 
@@ -146,7 +168,8 @@ def _head(task: str, agent: str) -> None:
 
 
 RENDERERS = {"analyze_performance": _performance, "plan_content": _plan, "write_captions": _plan,
-             "keyword_research": _keywords, "digital_presence_audit": _presence, "compare_competitors": _competitors}
+             "keyword_research": _keywords, "digital_presence_audit": _presence, "compare_competitors": _competitors,
+             "website_seo": _website, "search_console_performance": _search_console}
 
 
 def render(resp: dict) -> None:

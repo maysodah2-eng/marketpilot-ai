@@ -62,20 +62,20 @@ Every save shows a short confirmation message and is written to `data/projects/<
 ## Team data and agents (`agents_bridge.py`)
 
 `agents_bridge.py` is the only file that talks to the team's system. Everything it returns follows
-`docs/contracts.md` v1.1 (request §1, response §2) and is filtered by `company_id`.
+`docs/contracts.md` v1.2 (request §1, response §2) and is filtered by `company_id`.
 Link a project in **Project setup → Team connections** (enter its `company_id`).
 
 | Source in the repo | Used for | Status today |
 |---|---|---|
-| `Leen_Marketing_SEO/` (Marketing + SEO agents) | **Ask an agent** on Content approval: weekly plan, captions, keyword research, presence check, competitors | Connected (called in-process; or set `MARKETPILOT_AGENTS_URL` to its Flask server) |
-| `Leen_Marketing_SEO/data/.../05_Marketing/6a_posts_last_6_months.csv` | Dashboard numbers (views by type, interactions) | Connected. Followers are not in this file, so they show "Not available" |
-| `GROQ_API_KEY` + `GROQ_MODEL` in `.env` | Captions (`write_captions`) | Needed for captions; without them the app shows `LLM_NOT_CONFIGURED` |
-| Supabase (`database/`, `SUPABASE_URL` + key) | Products, escalations, agent logs | Waiting for `database/schema.sql` and the keys |
-| `N8N_MAIN_AGENT_WEBHOOK` | Main Agent, Customer Service, owner decisions | Waiting |
+| PostgreSQL, schema `mp` (`team_db.py`) | Companies, profile, Main Agent log, owner inbox, chat history | Connected (Docker, `n8n/main_agent`) |
+| `Leen_Marketing_SEO/` (Marketing + SEO agents) | **Ask an agent**: plan, captions, keywords, presence, competitors, website check, Google Search results | Connected (in-process; or set `MARKETPILOT_AGENTS_URL` to its Flask server) |
+| The company's posts CSV (named in its profile in that package) | Dashboard numbers | Connected. Followers are not in this file, so they show "Not available" |
+| `n8n/agent_cs.json` + `database/cs_*.sql` (`cs_data.py`, read only) | Prices & policies tab, Customer Service card, products | Needs `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` (or the tables in the same Postgres) |
+| `N8N_MAIN_AGENT_WEBHOOK` / `N8N_CS_AGENT_WEBHOOK` (optional) | Chat. Defaults: `localhost:5678/webhook/main-agent` and `/webhook/lemon-cs` | Needs the workflows imported and active in n8n |
+| `ANTHROPIC_API_KEY` (optional `ANTHROPIC_MODEL`) | Captions, and all the agents inside n8n | Without it captions show `LLM_NOT_CONFIGURED` |
 
-The Marketing/SEO package speaks its own draft contract v0.1 (`agent, task, params` -> `status ok|needs_human|error, result`).
-The bridge converts it: `ok` -> `success`, `needs_human` -> `escalated`, `error` -> `error` with the reason,
-plan items -> `data.posts`, keywords -> `data.keywords`. v0.1 has no `confidence`, so it is `null`.
+The package answers in contract v1.2. A `company_id` is linked to one of its profiles in
+`Leen_Marketing_SEO/marketpilot/data/company_map.json`. A company that is not there gets an error, never LeMoN's data.
 The app never uses `MARKETPILOT_LLM=mock`, so no fake captions are shown.
 
 For teammates: `agents_bridge.register_agent("customer_service", my_fn)` links any agent function

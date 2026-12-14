@@ -6,6 +6,7 @@ import streamlit as st
 import pandas as pd
 
 import agents_bridge
+import cs_data
 import team_db
 from utils import charts, metrics, state, ui
 from utils.i18n import t
@@ -126,6 +127,29 @@ with st.container(key="card_main_agent"):
         if open_cases:
             st.page_link("app_pages/content_approval.py", label=t("{n} case(s) waiting for you", n=len(open_cases)),
                          icon=":material/priority_high:")
+
+# ---------------- Customer Service agent: its own log (cs_agent_turns, read by cs_data.py) ----------------
+CS_STATUS = {"success": "Answered", "needs_info": "Asked the customer", "escalated": "Sent to you", "error": "Error"}
+turns = cs_data.turns(cid, 7)
+if cid:
+    with st.container(key="card_cs_agent"):
+        ui.section(t("Customer Service Agent · last 7 days"), t("How it answered the customers"), icon_name="support_agent", tone="teal")
+        if turns is None:
+            st.caption(t(cs_data.status(cid)["reason"]))
+        elif not turns:
+            st.caption(t("No customer messages in the last 7 days yet."))
+        else:
+            count = lambda s: sum(r["status"] == s for r in turns)  # noqa: E731
+            cells = [(t("Answers"), len(turns)), (t("Answered"), count("success")), (t("Asked the customer"), count("needs_info")),
+                     (t("Sent to you"), count("escalated")), (t("Stopped by the price check"), sum(map(cs_data.was_blocked, turns)))]
+            st.markdown("<div class='mp-stats'>" + "".join(
+                f"<div class='mp-stat'><div class='mp-stat-l'>{ui.esc(label)}</div><div class='mp-stat-v'><bdi>{ui.esc(v)}</bdi></div></div>"
+                for label, v in cells) + "</div>", unsafe_allow_html=True)
+            st.dataframe(pd.DataFrame([{"time": ui.fmt_ago(r["created_at"]), "message": r["customer_text"], "reply": r["reply"],
+                                        "status": t(CS_STATUS.get(r["status"], r["status"]))} for r in turns[:20]]),
+                         hide_index=True, width="stretch", height=230,
+                         column_config={"time": t("When"), "message": st.column_config.TextColumn(t("Message"), width="medium"),
+                                        "reply": st.column_config.TextColumn(t("Reply"), width="large"), "status": t("Status")})
 
 # ---------------- Agents (one simple row each) ----------------
 with st.container(key="card_agents"):
