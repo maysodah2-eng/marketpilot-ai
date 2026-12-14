@@ -13,7 +13,7 @@ import pandas as pd
 import streamlit as st
 
 import agents_bridge
-from utils import ui
+from utils import insights_view, ui
 from utils.i18n import t
 
 STATUS_CHIP = {"ready": "green", "done": "green", "missing": "red", "needs_owner": "amber", "unknown": "gray",
@@ -172,14 +172,18 @@ RENDERERS = {"analyze_performance": _performance, "plan_content": _plan, "write_
              "website_seo": _website, "search_console_performance": _search_console}
 
 
-def render(resp: dict) -> None:
+def render(resp: dict, company_id: str | None = None, key: str = "ask") -> None:
     """Show one agent result nicely (falls back to plain JSON for unknown tasks)."""
     data = resp.get("data") or {}
     result, task = data.get("result"), data.get("task")
     if isinstance(result, dict) and task in RENDERERS:
         _head(task, resp.get("agent", ""))
         try:
-            RENDERERS[task](result)
+            if task == "analyze_performance" and insights_view.show(company_id, key):  # verdict + reasons first
+                with st.expander(t("More numbers (all posts)"), icon=":material/table_chart:"):
+                    RENDERERS[task](result)
+            else:
+                RENDERERS[task](result)
         except Exception:  # noqa: BLE001 — a new result shape must never break the page
             st.json(result, expanded=1)
     warnings = data.get("warnings", [])

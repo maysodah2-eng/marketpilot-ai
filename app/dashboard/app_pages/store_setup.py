@@ -131,10 +131,12 @@ with st.expander(t("Team connections"), icon=":material/hub:", expanded=bool(cid
          "database/dashboard/001_role5_tables.sql"),
         (conn["main_agent"], t("n8n is running (Main Agent address)"), conn["main_agent_url"]),
         (conn["llm"], t("AI key for all the agents"), "ANTHROPIC_API_KEY · n8n/main_agent/.env"),
-        (all(conn["agent_workflows"].values()), t("Agents linked to the Main Agent"),
+        (all(conn["agent_workflows"].values()), t("Customer Service agent linked to the Main Agent"),
          " · ".join(agents_bridge.AGENT_WORKFLOW_VARS[k] for k, ok in conn["agent_workflows"].items() if not ok)
          or "n8n/main_agent/.env"),
         (conn["cs_data"]["ok"], t("Customer service data (prices, policies, FAQ)"), t(conn["cs_data"]["reason"])),
+        (conn["team_server"], t("Marketing & SEO server for the Main Agent"),
+         conn["team_server_url"] + ("" if conn["team_server"] else " · python -m marketpilot.server")),
         (bool(conn["team_agents"]), t("Marketing & SEO agents"), conn["team_agents_error"] or "Leen_Marketing_SEO/"),
         (bool(conn["team_profile"]), t("This company's profile for Marketing & SEO"),
          conn["team_profile"] or "Leen_Marketing_SEO/marketpilot/data/company_map.json"),

@@ -16,6 +16,7 @@ project = state.project()
 items = project["content"]
 
 ui.page_header(t("Content approval"), t("Review what the agents suggest before anything is published or sent."))
+ask_top = st.container()  # "Ask an agent" moves here when opened from the Dashboard steps
 
 
 def tell_main_agent(item: dict) -> None:
@@ -212,7 +213,9 @@ def choice_label(c: str) -> str:
     return t(agents_bridge.AGENT_LABELS[c])
 
 
-with st.expander(t("Ask an agent"), icon=":material/smart_toy:"):
+# "Where do I start?" on the Dashboard opens it with the task already chosen (utils/start_guide.py)
+ask_open = st.session_state.get("ask_open", False)
+with (ask_top if ask_open else st.container()).expander(t("Ask an agent"), icon=":material/smart_toy:", expanded=ask_open):
     if not cid:
         st.info(t("Link this project to a company in Project setup → Team connections first."), icon=":material/link_off:")
     else:
@@ -221,7 +224,9 @@ with st.expander(t("Ask an agent"), icon=":material/smart_toy:"):
         with st.form("ask_agent", border=False):
             choice = st.selectbox(t("What do you need?"), CHOICES, key="ask_agent_key", format_func=choice_label)
             per_week = st.number_input(t("Posts per week"), 1, 14, 5, help=t("For the weekly content plan."))
-            if st.form_submit_button(t("Send"), icon=":material/send:"):
+            # "Analyze my posts" on the Dashboard asks for the analysis at once, without pressing Send
+            run_now = st.session_state.pop("ask_run", False)
+            if st.form_submit_button(t("Send"), icon=":material/send:") or run_now:
                 params = {"posts_per_week": int(per_week)} if choice in ("plan_content", "write_captions") else {}
                 # the project's marketing goal + paid ads / organic go to the agents as context
                 resp = agents_bridge.call_team_task(cid, choice, params, agents_bridge.strategy_context(project["profile"]))
@@ -241,7 +246,7 @@ with st.expander(t("Ask an agent"), icon=":material/smart_toy:"):
                            icon=":material/task_alt:")
                 if resp.get("escalate"):  # the agent itself says its result needs the owner's check
                     st.warning(t("Needs your decision: {reason}", reason=resp["escalation_reason"]), icon=":material/priority_high:")
-                results.render(resp)
+                results.render(resp, cid)
 
 
 # ---------------- Chat with the Main Agent (n8n webhook, contract §9; history kept in mp.messages) ----------------
@@ -262,11 +267,13 @@ with st.expander(t("Chat with the Main Agent"), icon=":material/forum:"):
         if st.button(t("New conversation"), icon=":material/add_comment:", type="tertiary", key=f"newchat_{mode}"):
             st.session_state[chat_key] = {"conversation_id": None, "messages": []}
             st.rerun()
-        for m in chat["messages"]:
+        for n, m in enumerate(chat["messages"]):
             with st.chat_message("user" if m["role"] in ("owner", "customer") else "assistant"):
                 st.markdown(m["text"])
                 if m.get("meta"):
                     st.caption(m["meta"])
+                if m.get("result"):  # what the agent found (contract v1.3 `data`): captions or keywords
+                    results.render(m["result"], cid, key=f"{mode}_{n}")
         prompt = st.chat_input(t("Write a message…"), key=f"chatin_{mode}")
         if prompt:
             channel, source = ("dashboard", "owner") if mode == "owner" else ("test", "customer")
@@ -286,18 +293,27 @@ with st.expander(t("Chat with the Main Agent"), icon=":material/forum:"):
                 bits = [t(agents_bridge.AGENT_LABELS.get(reply["agent"], "Main Agent")), reply.get("sub_intent") or ""]
                 if reply["escalated"]:
                     bits.append(t("sent to the owner: {why}", why=reply.get("escalation_reason") or ""))
+                if mode == "owner" and reply["agent"] == "marketing" and reply["escalated"] and not reply.get("data"):
+                    bits.append(t("Writing a week of posts often takes longer than the 30 seconds allowed in the chat. Use Ask an agent → Marketing Agent instead."))
                 if reply.get("confidence") is not None:
                     bits.append(t("Confidence {c:.0%}", c=float(reply["confidence"])))
+                if price := agents_bridge.price_text(reply.get("data")):
+                    bits.append(t("Price: {p}", p=price))
                 if reply.get("sources"):
                     bits.append(f"{t('Sources')}: {', '.join(reply['sources'])}")
                 if reply.get("stub"):
                     bits.append(t("this agent is still a test version (stub)"))
-                chat["messages"].append({"role": "agent", "text": reply["reply"], "meta": " · ".join(b for b in bits if b)})
+                result = agents_bridge.reply_result({}, reply)
+                chat["messages"].append({"role": "agent", "text": agents_bridge.short_reply(reply),
+                                         "meta": " · ".join(b for b in bits if b), "result": result})
                 if chat["conversation_id"]:
                     team_db.add_message(cid, chat["conversation_id"], role, prompt)
                     team_db.add_message(cid, chat["conversation_id"], "agent", reply["reply"], reply)
-                # a real (non-stub) marketing answer for the owner becomes a card to approve
-                if mode == "owner" and reply["agent"] == "marketing" and not reply["escalated"] and not reply.get("stub"):
+                # a real (non-stub) marketing answer for the owner becomes cards to approve: one per post
+                if mode == "owner" and reply["agent"] == "marketing" and result and not reply.get("stub"):
+                    if added := agents_bridge.add_response_to_project(project, result):
+                        state.save(t("{n} new suggestion(s) to review", n=added))
+                elif mode == "owner" and reply["agent"] == "marketing" and not reply["escalated"] and not reply.get("stub"):
                     project["content"].append({"id": data_loader.next_id(project["content"]), "type": "Post",
                                                "agent": "Marketing Agent", "channel": "Instagram", "text": reply["reply"],
                                                "status": "Pending", "created_at": now_iso(), "source_ref": reply["request_id"]})

@@ -8,12 +8,13 @@ import pandas as pd
 import agents_bridge
 import cs_data
 import team_db
-from utils import charts, metrics, state, ui
+from utils import charts, followers, metrics, start_guide, state, ui
 from utils.i18n import t
 
 project = state.project()
 
 ui.page_header(t("Dashboard"), t("How {name} is performing across its channels.", name=project["profile"]["name"]))
+start_guide.show(project)  # "Where do I start?": the 4 weekly steps
 
 # ---------------- Filters (one row) ----------------
 PERIODS = [7, 30, 90]
@@ -47,8 +48,7 @@ else:
                     tone="rose", help=t("Likes, comments, shares and saves.")),
         ui.kpi_tile(t("Engagement rate"), f"{s['engagement_rate'][0]:.2f}%", s["engagement_rate"][1], vs, icon_name="bolt",
                     tone="orange", help=t("Interactions divided by views. Higher means people react more to your content.")),
-        ui.kpi_tile(t("Followers now"), "—", None, t(agents_bridge.NOT_AVAILABLE), icon_name="groups", tone="teal")
-        if no_followers else
+        followers.tile(project) if no_followers else
         ui.kpi_tile(t("Followers now"), f"{s['total_followers']:,.0f}", None,
                     f"{t('Net new followers')}: {s['net_followers'][0]:+,.0f}", icon_name="groups", tone="teal"),
     ])
@@ -64,9 +64,10 @@ else:
                                                                "stories_views": t("Stories")}, t("Views"), xfmt))
     with right:
         with st.container(key="card_chart_followers"):
-            ui.section(t("Follower movement"), t("New followers vs. unfollows {grain}", grain=grain))
-            if no_followers:
-                st.caption(t(agents_bridge.NOT_AVAILABLE))
+            ui.section(t("Follower movement"), t("How many you gained or lost") if no_followers
+                       else t("New followers vs. unfollows {grain}", grain=grain))
+            if no_followers:  # the posts file has no follower numbers: the owner saves them here
+                followers.card(project)
             else:
                 charts.show(charts.gain_loss_bars(chart_df, "date", "followers_gained", "followers_lost", xfmt))
 
@@ -77,12 +78,15 @@ else:
             ui.section(t("Interactions"), t("Likes, comments, shares and saves {grain}", grain=grain))
             charts.show(charts.line_chart(chart_df, "date", "interactions", t("Interactions"), x_format=xfmt), height=220)
         with right:
-            ui.section(t("Total followers"), t("Audience size over the period"))
-            charts.show(charts.line_chart(chart_df, "date", "total_followers", t("Followers"), x_format=xfmt), height=220)
+            if not no_followers:  # else the line is already in the Follower movement card
+                ui.section(t("Total followers"), t("Audience size over the period"))
+                charts.show(charts.line_chart(chart_df, "date", "total_followers", t("Followers"), x_format=xfmt), height=220)
         table = current.assign(date=current["date"].dt.date).sort_values("date", ascending=False)
         cols = {"date": t("Date"), "views": t("Views"), "interactions": t("Interactions"), "engagement_rate": t("Engagement %"),
                 "reels_views": t("Reels"), "posts_views": t("Posts"), "stories_views": t("Stories"),
                 "followers_gained": t("New followers"), "followers_lost": t("Unfollows"), "total_followers": t("Followers")}
+        if no_followers:  # not in the posts file: no column of zeros
+            cols = {k: v for k, v in cols.items() if "followers" not in k}
         st.dataframe(table[list(cols)], hide_index=True, width="stretch", height=260,
                      column_config={k: st.column_config.Column(v) for k, v in cols.items()}
                      | {"engagement_rate": st.column_config.NumberColumn(t("Engagement %"), format="%.2f")})

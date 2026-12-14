@@ -62,16 +62,17 @@ Every save shows a short confirmation message and is written to `data/projects/<
 ## Team data and agents (`agents_bridge.py`)
 
 `agents_bridge.py` is the only file that talks to the team's system. Everything it returns follows
-`docs/contracts.md` v1.2 (request §1, response §2) and is filtered by `company_id`.
+`docs/contracts.md` v1.3 (request §1, response §2, chat reply §9 with `data`) and is filtered by `company_id`.
 Link a project in **Project setup → Team connections** (enter its `company_id`).
 
 | Source in the repo | Used for | Status today |
 |---|---|---|
 | PostgreSQL, schema `mp` (`team_db.py`) | Companies, profile, Main Agent log, owner inbox, chat history | Connected (Docker, `n8n/main_agent`) |
 | `Leen_Marketing_SEO/` (Marketing + SEO agents) | **Ask an agent**: plan, captions, keywords, presence, competitors, website check, Google Search results | Connected (in-process; or set `MARKETPILOT_AGENTS_URL` to its Flask server) |
-| The company's posts CSV (named in its profile in that package) | Dashboard numbers | Connected. Followers are not in this file, so they show "Not available" |
+| The company's posts CSV (named in its profile in that package) | Dashboard numbers | Connected. Followers are not in this file: they come from Instagram once a day, or typed by hand (next section) |
 | `n8n/agent_cs.json` + `database/cs_*.sql` (`cs_data.py`, read only) | Prices & policies tab, Customer Service card, products | Needs `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` (or the tables in the same Postgres) |
 | `N8N_MAIN_AGENT_WEBHOOK` / `N8N_CS_AGENT_WEBHOOK` (optional) | Chat. Defaults: `localhost:5678/webhook/main-agent` and `/webhook/lemon-cs` | Needs the workflows imported and active in n8n |
+| Leen's server, port 8000 (`cd Leen_Marketing_SEO`, `python -m marketpilot.server`) | The Main Agent calls it for marketing and SEO chat messages | Start it by hand (`docs/RUN_LOCAL.md` §5) |
 | `ANTHROPIC_API_KEY` (optional `ANTHROPIC_MODEL`) | Captions, and all the agents inside n8n | Without it captions show `LLM_NOT_CONFIGURED` |
 
 The package answers in contract v1.2. A `company_id` is linked to one of its profiles in
@@ -81,6 +82,23 @@ The app never uses `MARKETPILOT_LLM=mock`, so no fake captions are shown.
 For teammates: `agents_bridge.register_agent("customer_service", my_fn)` links any agent function
 (contract input -> contract output). Ready-made calls: `call_team_task()`, `run_marketing()`, `run_seo()`,
 `run_customer_service()`, `ask_main_agent()`, `validate_response()`.
+
+## Followers from Instagram (`instagram.py`)
+
+The app reads the follower count once a day through Meta's official API (read only). It needs one thing: an access
+token from the page owner. Until then the Dashboard says "not connected" and a number can be typed by hand.
+
+1. The Instagram page must be a **business** or **creator** account.
+2. Open [developers.facebook.com](https://developers.facebook.com/apps) and create an app that uses **Instagram**.
+3. In the app, open **Instagram → API setup with Instagram login**, add the page's account and press **Generate token**. The page owner must log in there.
+4. Paste the token in the file `.env` in the project's main folder, after `INSTAGRAM_TOKEN=`.
+5. Come back here and press **Read now** on the Dashboard.
+
+Never send the token to anyone and never upload it to GitHub.
+
+The token lasts 60 days and is renewed every week while the app runs. The daily reading also needs the app to be running.
+Numbers are kept in `data/projects/_instagram.json` (in `.gitignore`). The token is used for one company only:
+the pilot, or the one in `INSTAGRAM_COMPANY_ID`.
 
 ## Connecting teammates' data (simple drop-folder)
 

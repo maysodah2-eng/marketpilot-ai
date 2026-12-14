@@ -123,6 +123,8 @@ def connection_status(company_id: str | None = None) -> dict:
         "llm": bool(_env("ANTHROPIC_API_KEY")),
         "cs_data": cs_data.status(company_id),
         "cs_agent_url": cs_agent_url(),
+        "team_server": team_server_reachable(),
+        "team_server_url": team_server_url(),
         "agent_workflows": {k: bool(_env(name)) for k, name in AGENT_WORKFLOW_VARS.items()},
         "agents": {k: is_linked(k) for k in AGENT_KEYS},
     }
@@ -515,8 +517,28 @@ CS_NOT_ACTIVE = "n8n is running, but the agent_cs workflow is not active yet (HT
 UI_REPLY_FIELDS = ("request_id", "conversation_id", "reply", "escalated", "escalation_reason", "agent", "intent", "sub_intent")
 _REACH: dict = {"at": 0.0, "url": "", "ok": False}
 # n8n/main_agent/.env: which workflow the Router runs for each agent (a stub or the real one)
-AGENT_WORKFLOW_VARS = {"customer_service": "AGENT_CS_WORKFLOW_ID", "marketing": "AGENT_MARKETING_WORKFLOW_ID",
-                       "seo": "AGENT_SEO_WORKFLOW_ID"}
+# Since Main Agent v0.8 only Customer Service is an n8n workflow; Marketing and SEO are called on Leen's server (below).
+AGENT_WORKFLOW_VARS = {"customer_service": "AGENT_CS_WORKFLOW_ID"}
+DEFAULT_TEAM_SERVER = "http://localhost:8000"  # docs/RUN_LOCAL.md §5
+_SERVER_OK: dict = {"at": 0.0, "url": "", "ok": False}
+
+
+def team_server_url() -> str:
+    """Leen's Marketing/SEO server, the one the Main Agent calls. n8n's name for this computer -> localhost."""
+    url = _env("AGENT_MARKETING_SEO_URL") or DEFAULT_TEAM_SERVER
+    return url.replace("host.docker.internal", "localhost").rstrip("/")
+
+
+def team_server_reachable() -> bool:
+    url = team_server_url()
+    if _SERVER_OK["url"] != url or time.time() - _SERVER_OK["at"] > 15:
+        try:
+            with urllib.request.urlopen(f"{url}/health", timeout=2) as r:
+                ok = r.status == 200
+        except Exception:  # noqa: BLE001 — not started yet
+            ok = False
+        _SERVER_OK.update(at=time.time(), url=url, ok=ok)
+    return _SERVER_OK["ok"]
 
 
 def main_agent_url() -> str:
@@ -601,6 +623,41 @@ def send_to_main_agent(company_id: str, message: str, channel: str = "dashboard"
     return resp | {"ok": True, "stub": str(resp.get("reply") or "").lstrip().startswith("[STUB]")}
 
 
+def reply_result(request: dict, reply: dict) -> dict | None:
+    """The agent's `data` in a Main Agent reply (contract v1.3 §9) -> what the result cards understand.
+    From the chat, Leen's agents answer with captions (marketing) or keywords (SEO). None = nothing to show."""
+    data, agent = reply.get("data") or {}, reply.get("agent")
+    if agent == "marketing" and isinstance(data.get("items"), list):
+        task = "write_captions"
+    elif agent == "seo" and isinstance(data.get("keywords"), list) and data["keywords"] \
+            and all(isinstance(k, dict) and k.get("keyword") for k in data["keywords"]):
+        task = "keyword_research"
+    elif agent == "marketing" and data.get("posts"):  # only the plain §4 shape
+        return {"request_id": reply["request_id"], "agent": agent, "status": "success", "reply": reply["reply"],
+                "confidence": None, "sources": [], "escalate": bool(reply.get("escalated")),
+                "escalation_reason": reply.get("escalation_reason"), "data": data}
+    else:
+        return None
+    output = {"request_id": reply["request_id"], "agent": agent, "status": "escalated" if reply.get("escalated") else "success",
+              "reply": reply["reply"], "confidence": None, "sources": [], "data": data,
+              "escalate": bool(reply.get("escalated")), "escalation_reason": reply.get("escalation_reason")}
+    result = _team_to_contract({"request_id": reply["request_id"]} | request, agent, task, output)
+    return (result | {"confidence": None}) if result["status"] != "error" else None  # §9 has no confidence: not invented
+
+
+def short_reply(reply: dict) -> str:
+    """Leen's replies end with long technical notes (docs/limitations.md): the chat shows the text before them."""
+    return str(reply.get("reply") or "").partition(" ملاحظات: ")[0].strip()
+
+
+def price_text(data: dict | None) -> str:
+    """Customer Service `data.price_range` as "900 - 1200 JOD" ("" when the agent gave no price)."""
+    price = (data or {}).get("price_range") or {}
+    numbers = [f"{float(v):g}" for v in dict.fromkeys([price.get("min"), price.get("max")])
+               if isinstance(v, (int, float)) and not isinstance(v, bool)] if isinstance(price, dict) else []
+    return f"{' - '.join(numbers)} JOD" if numbers else ""
+
+
 def _ui_reply_to_output(request: dict, reply: dict, agent: str) -> dict:
     """Contract §9 (what the webhook returns) -> contract §2 (what the dashboard's cards understand)."""
     if not reply.get("ok"):
@@ -674,7 +731,8 @@ def ask_cs_agent(company_id: str, message: str, conversation_id: str | None = No
     return {"ok": True, "stub": str(resp.get("reply") or "").lstrip().startswith("[STUB]"), "request_id": resp["request_id"],
             "conversation_id": conversation_id, "reply": resp["reply"], "escalated": bool(resp["escalate"]),
             "escalation_reason": resp.get("escalation_reason"), "agent": "customer_service", "intent": "customer_service",
-            "sub_intent": None, "confidence": resp.get("confidence"), "sources": resp.get("sources") or []}
+            "sub_intent": None, "confidence": resp.get("confidence"), "sources": resp.get("sources") or [],
+            "data": resp.get("data") or {}}
 
 
 def run_seo(company_id: str, brief: str = "", task: str = "keyword_research", params: dict | None = None,
