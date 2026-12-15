@@ -1,0 +1,2628 @@
+{
+  "metadata": {
+    "generated_at_utc": "2026-12-15T17:00:58.556178+00:00",
+    "project": "MarketPilot",
+    "company_id": "lemon (legacy default)",
+    "python": "3.11.18 (main, Oct 26 2026, 18:15:19) [Clang 20.1.8 ]",
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "dataset": "data/MarketPilot - LeMoN Data/05_Marketing/6a_posts_last_6_months.csv",
+    "dataset_exists": true,
+    "llm": {
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5"
+    },
+    "anthropic_live_test": {
+      "status": "passed",
+      "reply": "ANTHROPIC_OK"
+    },
+    "integrity_checks": {
+      "caption_provider_is_anthropic": true,
+      "caption_model_matches_live_test": true,
+      "caption_items_count": 5,
+      "caption_drafted_count": 4,
+      "caption_rejected_count": 1,
+      "caption_owner_review_count": 0,
+      "all_caption_drafts_have_issue_list": true
+    }
+  },
+  "results": {
+    "marketing.analyze_performance": {
+      "request_id": "e6661be2",
+      "agent": "marketing",
+      "status": "success",
+      "reply": "تم إكمال الطلب. ملاحظات: by_type_without_viral: 'Image' has only 9 posts (low confidence) by_time_slot: 'before 17:00' has only 5 posts (low confidence) by_weekday: 'الخميس' has only 9 posts (low confidence) monthly_trend: '2026-05' has only 2 posts (low confidence) monthly_trend: '2026-06' has only 9 posts (low confidence) monthly_trend: '2026-07' has only 7 posts (low confidence) Correlation, not causation: results describe what happened, not why.",
+      "escalate": false,
+      "escalation_reason": null,
+      "confidence": 0.769,
+      "data": {
+        "summary": {
+          "posts": 89,
+          "from": "2026-05-30",
+          "to": "2026-11-24",
+          "total_views": 8522714
+        },
+        "by_type": [
+          {
+            "type": "Carousel",
+            "n": 27,
+            "median_views": 117981.0,
+            "median_eng_rate": 6.1,
+            "median_shares": 905.0,
+            "low_confidence": false
+          },
+          {
+            "type": "Image",
+            "n": 11,
+            "median_views": 111513.0,
+            "median_eng_rate": 6.2,
+            "median_shares": 2927.0,
+            "low_confidence": false
+          },
+          {
+            "type": "Reel",
+            "n": 51,
+            "median_views": 36348.0,
+            "median_eng_rate": 3.7,
+            "median_shares": 266.0,
+            "low_confidence": false
+          }
+        ],
+        "by_type_without_viral": [
+          {
+            "type": "Carousel",
+            "n": 25,
+            "median_views": 104422.0,
+            "median_eng_rate": 6.1,
+            "median_shares": 847.0,
+            "low_confidence": false
+          },
+          {
+            "type": "Image",
+            "n": 9,
+            "median_views": 85492.0,
+            "median_eng_rate": 6.2,
+            "median_shares": 2107.0,
+            "low_confidence": true
+          },
+          {
+            "type": "Reel",
+            "n": 50,
+            "median_views": 36328.5,
+            "median_eng_rate": 3.7,
+            "median_shares": 258.5,
+            "low_confidence": false
+          }
+        ],
+        "viral": {
+          "top_posts": [
+            {
+              "date": "2026-11-17",
+              "type": "Image",
+              "caption": "بس اكيد احنا وفرنالكم الحل 😁🪄",
+              "views": 787124,
+              "reach": 2507350,
+              "shares": 108298
+            },
+            {
+              "date": "2026-07-30",
+              "type": "Reel",
+              "caption": "بس اكيد احنا وفرنالكم الحل !! الزجاج الشفاف العاكس يعكس الرؤية عند إطفاء الإضاءة",
+              "views": 588889,
+              "reach": 382790,
+              "shares": 29905
+            },
+            {
+              "date": "2026-11-07",
+              "type": "Image",
+              "caption": "اقصر قصة حزينة🥲",
+              "views": 515129,
+              "reach": 982709,
+              "shares": 20002
+            },
+            {
+              "date": "2026-10-29",
+              "type": "Carousel",
+              "caption": "🥹✨💗🎀",
+              "views": 253084,
+              "reach": 144901,
+              "shares": 3549
+            },
+            {
+              "date": "2026-08-24",
+              "type": "Carousel",
+              "caption": "اي غرفة رح تخليكي سعيدة😁؟!",
+              "views": 242498,
+              "reach": 115640,
+              "shares": 954
+            }
+          ],
+          "share_of_total_views_pct": 28.0
+        },
+        "by_time_slot": [
+          {
+            "time_slot": "before 17:00",
+            "n": 5,
+            "median_views": 38660.0,
+            "median_eng_rate": 2.8,
+            "median_shares": 276.0,
+            "low_confidence": true
+          },
+          {
+            "time_slot": "17-18",
+            "n": 20,
+            "median_views": 49186.0,
+            "median_eng_rate": 3.7,
+            "median_shares": 236.5,
+            "low_confidence": false
+          },
+          {
+            "time_slot": "19-20",
+            "n": 27,
+            "median_views": 60251.0,
+            "median_eng_rate": 4.8,
+            "median_shares": 501.0,
+            "low_confidence": false
+          },
+          {
+            "time_slot": "21-23",
+            "n": 37,
+            "median_views": 66762.0,
+            "median_eng_rate": 5.0,
+            "median_shares": 619.0,
+            "low_confidence": false
+          }
+        ],
+        "by_weekday": [
+          {
+            "day": "الأحد",
+            "n": 16,
+            "median_views": 65728.0,
+            "median_eng_rate": 4.2,
+            "median_shares": 412.0,
+            "low_confidence": false
+          },
+          {
+            "day": "الأربعاء",
+            "n": 14,
+            "median_views": 81277.5,
+            "median_eng_rate": 4.6,
+            "median_shares": 975.5,
+            "low_confidence": false
+          },
+          {
+            "day": "الاثنين",
+            "n": 12,
+            "median_views": 47565.0,
+            "median_eng_rate": 3.0,
+            "median_shares": 263.5,
+            "low_confidence": false
+          },
+          {
+            "day": "الثلاثاء",
+            "n": 15,
+            "median_views": 41192.0,
+            "median_eng_rate": 4.3,
+            "median_shares": 353.0,
+            "low_confidence": false
+          },
+          {
+            "day": "الجمعة",
+            "n": 10,
+            "median_views": 62864.0,
+            "median_eng_rate": 6.2,
+            "median_shares": 720.0,
+            "low_confidence": false
+          },
+          {
+            "day": "الخميس",
+            "n": 9,
+            "median_views": 74089.0,
+            "median_eng_rate": 4.9,
+            "median_shares": 847.0,
+            "low_confidence": true
+          },
+          {
+            "day": "السبت",
+            "n": 13,
+            "median_views": 50588.0,
+            "median_eng_rate": 4.9,
+            "median_shares": 386.0,
+            "low_confidence": false
+          }
+        ],
+        "monthly_trend": [
+          {
+            "month": "2026-05",
+            "n": 2,
+            "median_views": 54614.5,
+            "median_eng_rate": 6.4,
+            "median_shares": 563.5,
+            "low_confidence": true
+          },
+          {
+            "month": "2026-06",
+            "n": 9,
+            "median_views": 71416.0,
+            "median_eng_rate": 4.9,
+            "median_shares": 665.0,
+            "low_confidence": true
+          },
+          {
+            "month": "2026-07",
+            "n": 7,
+            "median_views": 117981.0,
+            "median_eng_rate": 5.9,
+            "median_shares": 1751.0,
+            "low_confidence": true
+          },
+          {
+            "month": "2026-08",
+            "n": 15,
+            "median_views": 59078.0,
+            "median_eng_rate": 4.9,
+            "median_shares": 926.0,
+            "low_confidence": false
+          },
+          {
+            "month": "2026-09",
+            "n": 26,
+            "median_views": 60528.5,
+            "median_eng_rate": 3.9,
+            "median_shares": 369.5,
+            "low_confidence": false
+          },
+          {
+            "month": "2026-10",
+            "n": 16,
+            "median_views": 42046.5,
+            "median_eng_rate": 3.6,
+            "median_shares": 221.5,
+            "low_confidence": false
+          },
+          {
+            "month": "2026-11",
+            "n": 14,
+            "median_views": 39760.0,
+            "median_eng_rate": 5.3,
+            "median_shares": 353.0,
+            "low_confidence": false
+          }
+        ],
+        "posts": []
+      },
+      "sources": []
+    },
+    "marketing.plan_content": {
+      "request_id": "f354d3be",
+      "agent": "marketing",
+      "status": "success",
+      "reply": "تم إكمال الطلب. ملاحظات: by_type_without_viral: 'Image' has only 9 posts (low confidence) by_time_slot: 'before 17:00' has only 5 posts (low confidence) by_weekday: 'الخميس' has only 9 posts (low confidence) monthly_trend: '2026-05' has only 2 posts (low confidence) monthly_trend: '2026-06' has only 9 posts (low confidence) monthly_trend: '2026-07' has only 7 posts (low confidence) All items are drafts and need the shop owner's approval before publishing. Season dates are approximate and not confirmed by the owner. No top_questions in context: topics come from seasons and evergreen content only.",
+      "escalate": false,
+      "escalation_reason": null,
+      "confidence": 0.769,
+      "data": {
+        "week_start": "2026-12-21",
+        "week_end": "2026-12-27",
+        "strategy": {
+          "goals": [
+            "sales",
+            "followers",
+            "fast_replies"
+          ],
+          "paid_ads": false,
+          "success_metrics": [
+            {
+              "goal": "followers",
+              "metric": "net new followers and reach per week",
+              "source_file": "05_Marketing/account_daily_90d.csv",
+              "data_available": true,
+              "note": "daily new-follower numbers exist for only 30 of the 90 days"
+            },
+            {
+              "goal": "sales",
+              "metric": "profile visits and bio-link (map) clicks per week",
+              "source_file": "05_Marketing/account_daily_90d.csv",
+              "data_available": true,
+              "note": "there is no order data, so these are proxies for sales, not sales"
+            },
+            {
+              "goal": "sales",
+              "metric": "price and purchase-intent DMs per week",
+              "source_file": "03_Customer_Messages (classified DMs)",
+              "data_available": true,
+              "note": "a proxy; the owner could also count real orders by hand each week"
+            },
+            {
+              "goal": "fast_replies",
+              "metric": "median reply time, day and night",
+              "source_file": "06_Baseline/baseline_4_weeks.csv",
+              "data_available": true,
+              "note": "measured by the Customer Service agent, not by this agent"
+            }
+          ],
+          "format_mix": {
+            "Carousel": 3,
+            "Image": 1,
+            "Reel": 1
+          },
+          "best_time_slot": "21-23",
+          "suggested_hour": 21,
+          "used_viral_fallback": false,
+          "season": {
+            "active": [
+              "new_year"
+            ],
+            "upcoming": [
+              "ramadan_prep"
+            ]
+          }
+        },
+        "items": [
+          {
+            "date": "2026-12-21",
+            "weekday": "الاثنين",
+            "time": "21:00",
+            "format": "Reel",
+            "topic_key": "payment_methods",
+            "topic": "Pay by cash or CliQ (the deposit depends on the order value)",
+            "caption_draft": null,
+            "confirmed_prices": [],
+            "needs_owner_check": false,
+            "check_reason": null,
+            "status": "draft",
+            "evidence": [
+              "Reel: median views 36,328 (viral posts excluded)",
+              "الاثنين: median views 47,565 (n=12)",
+              "Time slot 21-23: median views 66,762 (n=37)",
+              "Topic source: policy 'payment' (owner confirmed)"
+            ]
+          },
+          {
+            "date": "2026-12-23",
+            "weekday": "الأربعاء",
+            "time": "21:00",
+            "format": "Carousel",
+            "topic_key": "new_year",
+            "topic": "Bedrooms for 2027 brides",
+            "caption_draft": null,
+            "confirmed_prices": [],
+            "needs_owner_check": false,
+            "check_reason": null,
+            "status": "draft",
+            "evidence": [
+              "Carousel: median views 104,422 (viral posts excluded)",
+              "الأربعاء: median views 81,278 (n=14)",
+              "Time slot 21-23: median views 66,762 (n=37)",
+              "Topic source: season calendar"
+            ]
+          },
+          {
+            "date": "2026-12-25",
+            "weekday": "الجمعة",
+            "time": "21:00",
+            "format": "Carousel",
+            "topic_key": "warranty",
+            "topic": "Warranty: 4 years for bedrooms, 3 years for sofas, dining tables and corners (durations only)",
+            "caption_draft": null,
+            "confirmed_prices": [],
+            "needs_owner_check": false,
+            "check_reason": null,
+            "status": "draft",
+            "evidence": [
+              "Carousel: median views 104,422 (viral posts excluded)",
+              "الجمعة: median views 62,864 (n=10)",
+              "Time slot 21-23: median views 66,762 (n=37)",
+              "Topic source: policy 'warranty' (owner confirmed)"
+            ]
+          },
+          {
+            "date": "2026-12-26",
+            "weekday": "السبت",
+            "time": "21:00",
+            "format": "Image",
+            "topic_key": "delivery_area",
+            "topic": "We deliver inside Jordan only (no shipping abroad)",
+            "caption_draft": null,
+            "confirmed_prices": [],
+            "needs_owner_check": false,
+            "check_reason": null,
+            "status": "draft",
+            "evidence": [
+              "Image: median views 85,492 (viral posts excluded)",
+              "السبت: median views 50,588 (n=13)",
+              "Time slot 21-23: median views 66,762 (n=37)",
+              "Topic source: policy 'delivery_outside_jordan' (owner confirmed)"
+            ]
+          },
+          {
+            "date": "2026-12-27",
+            "weekday": "الأحد",
+            "time": "21:00",
+            "format": "Carousel",
+            "topic_key": "ramadan_prep",
+            "topic": "Get the dining table and sofas ready before Ramadan",
+            "caption_draft": null,
+            "confirmed_prices": [],
+            "needs_owner_check": false,
+            "check_reason": null,
+            "status": "draft",
+            "evidence": [
+              "Carousel: median views 104,422 (viral posts excluded)",
+              "الأحد: median views 65,728 (n=16)",
+              "Time slot 21-23: median views 66,762 (n=37)",
+              "Topic source: season calendar"
+            ]
+          }
+        ],
+        "blocked_topics": [],
+        "assumptions": [
+          "Plan is rule-based from 89 posts (2026-05-30 to 2026-11-24); small samples may reduce confidence.",
+          "Captions are not written yet (caption_draft is null until the LLM stage).",
+          "Season dates are approximate and not confirmed by the shop owner."
+        ],
+        "posts": []
+      },
+      "sources": []
+    },
+    "marketing.write_captions": {
+      "request_id": "c439b127",
+      "agent": "marketing",
+      "status": "escalated",
+      "reply": "تتطلب هذه النتيجة مراجعة مالك الشركة قبل اعتمادها أو استخدامها. ملاحظات: Captions are AI drafts: the shop owner must approve every one before publishing. Hashtags are suggestions only; there is no evidence yet that they raise reach. 1 caption(s) were rejected by the safety guard and left empty (see caption_issues).",
+      "escalate": true,
+      "escalation_reason": "مؤشرات موثوقية مخرجات التسويق أقل من الحد المطلوب أو تتطلب معلومة تأكيدًا؛ يرجى من مالك الشركة مراجعتها قبل اعتمادها.",
+      "confidence": 0.8,
+      "data": {
+        "week_start": "2026-12-21",
+        "week_end": "2026-12-27",
+        "strategy": {
+          "goals": [
+            "sales",
+            "followers",
+            "fast_replies"
+          ],
+          "paid_ads": false,
+          "success_metrics": [
+            {
+              "goal": "followers",
+              "metric": "net new followers and reach per week",
+              "source_file": "05_Marketing/account_daily_90d.csv",
+              "data_available": true,
+              "note": "daily new-follower numbers exist for only 30 of the 90 days"
+            },
+            {
+              "goal": "sales",
+              "metric": "profile visits and bio-link (map) clicks per week",
+              "source_file": "05_Marketing/account_daily_90d.csv",
+              "data_available": true,
+              "note": "there is no order data, so these are proxies for sales, not sales"
+            },
+            {
+              "goal": "sales",
+              "metric": "price and purchase-intent DMs per week",
+              "source_file": "03_Customer_Messages (classified DMs)",
+              "data_available": true,
+              "note": "a proxy; the owner could also count real orders by hand each week"
+            },
+            {
+              "goal": "fast_replies",
+              "metric": "median reply time, day and night",
+              "source_file": "06_Baseline/baseline_4_weeks.csv",
+              "data_available": true,
+              "note": "measured by the Customer Service agent, not by this agent"
+            }
+          ],
+          "format_mix": {
+            "Carousel": 3,
+            "Image": 1,
+            "Reel": 1
+          },
+          "best_time_slot": "21-23",
+          "suggested_hour": 21,
+          "used_viral_fallback": false,
+          "season": {
+            "active": [
+              "new_year"
+            ],
+            "upcoming": [
+              "ramadan_prep"
+            ]
+          }
+        },
+        "items": [
+          {
+            "date": "2026-12-21",
+            "weekday": "الاثنين",
+            "time": "21:00",
+            "format": "Reel",
+            "topic_key": "payment_methods",
+            "topic": "Pay by cash or CliQ (the deposit depends on the order value)",
+            "caption_draft": "تقدرو تدفعو كاش أو عن طريق كليك، والعربون بيختلف حسب قيمة الطلب 💳\nعنا الدفع سهل ومرتب، وإذا حابين تعرفو التفاصيل لطلبكم احنا بالخدمة.\nراسلونا على الخاص 📩",
+            "confirmed_prices": [],
+            "needs_owner_check": false,
+            "check_reason": null,
+            "status": "draft",
+            "evidence": [
+              "Reel: median views 36,328 (viral posts excluded)",
+              "الاثنين: median views 47,565 (n=12)",
+              "Time slot 21-23: median views 66,762 (n=37)",
+              "Topic source: policy 'payment' (owner confirmed)"
+            ],
+            "caption_status": "drafted",
+            "caption_issues": [],
+            "hashtags_suggested": [
+              "#عمان",
+              "#الاردن"
+            ]
+          },
+          {
+            "date": "2026-12-23",
+            "weekday": "الأربعاء",
+            "time": "21:00",
+            "format": "Carousel",
+            "topic_key": "new_year",
+            "topic": "Bedrooms for 2027 brides",
+            "caption_draft": "جاية عرستك سنة 2027 وبلشتي تفكري بغرفة النوم؟ 🤍\nعنا غرف نوم لعرسان 2027، وفي أكثر من فكرة تشوفوها بالسلايدات.\nإذا حابين تعرفوا أكثر، راسلونا على الخاص.",
+            "confirmed_prices": [],
+            "needs_owner_check": false,
+            "check_reason": null,
+            "status": "draft",
+            "evidence": [
+              "Carousel: median views 104,422 (viral posts excluded)",
+              "الأربعاء: median views 81,278 (n=14)",
+              "Time slot 21-23: median views 66,762 (n=37)",
+              "Topic source: season calendar"
+            ],
+            "caption_status": "drafted",
+            "caption_issues": [],
+            "hashtags_suggested": [
+              "#عمان",
+              "#الاردن"
+            ]
+          },
+          {
+            "date": "2026-12-25",
+            "weekday": "الجمعة",
+            "time": "21:00",
+            "format": "Carousel",
+            "topic_key": "warranty",
+            "topic": "Warranty: 4 years for bedrooms, 3 years for sofas, dining tables and corners (durations only)",
+            "caption_draft": null,
+            "confirmed_prices": [],
+            "needs_owner_check": false,
+            "check_reason": null,
+            "status": "draft",
+            "evidence": [
+              "Carousel: median views 104,422 (viral posts excluded)",
+              "الجمعة: median views 62,864 (n=10)",
+              "Time slot 21-23: median views 66,762 (n=37)",
+              "Topic source: policy 'warranty' (owner confirmed)"
+            ],
+            "caption_status": "rejected",
+            "caption_issues": [
+              "promises a guarantee",
+              "does not talk about its topic"
+            ],
+            "hashtags_suggested": [
+              "#عمان",
+              "#الاردن"
+            ]
+          },
+          {
+            "date": "2026-12-26",
+            "weekday": "السبت",
+            "time": "21:00",
+            "format": "Image",
+            "topic_key": "delivery_area",
+            "topic": "We deliver inside Jordan only (no shipping abroad)",
+            "caption_draft": "التوصيل عنا داخل الأردن فقط، وما بنشحن لبرّا 🇯🇴\nحبينا نوضحها من الأول عشان تكون الصورة واضحة إلكم.\nإذا حابين تسألونا عن أي إشي، راسلونا على الخاص.",
+            "confirmed_prices": [],
+            "needs_owner_check": false,
+            "check_reason": null,
+            "status": "draft",
+            "evidence": [
+              "Image: median views 85,492 (viral posts excluded)",
+              "السبت: median views 50,588 (n=13)",
+              "Time slot 21-23: median views 66,762 (n=37)",
+              "Topic source: policy 'delivery_outside_jordan' (owner confirmed)"
+            ],
+            "caption_status": "drafted",
+            "caption_issues": [],
+            "hashtags_suggested": [
+              "#عمان",
+              "#الاردن"
+            ]
+          },
+          {
+            "date": "2026-12-27",
+            "weekday": "الأحد",
+            "time": "21:00",
+            "format": "Carousel",
+            "topic_key": "ramadan_prep",
+            "topic": "Get the dining table and sofas ready before Ramadan",
+            "caption_draft": "جهزتو سفرة الطعام والكنبات قبل رمضان؟\nعنا بنساعدكم تجهزوا سفرة الطعام والكنبات قبل ما يبلّش الشهر.\nإذا حابين تعرفوا أكثر، راسلونا على الخاص.",
+            "confirmed_prices": [],
+            "needs_owner_check": false,
+            "check_reason": null,
+            "status": "draft",
+            "evidence": [
+              "Carousel: median views 104,422 (viral posts excluded)",
+              "الأحد: median views 65,728 (n=16)",
+              "Time slot 21-23: median views 66,762 (n=37)",
+              "Topic source: season calendar"
+            ],
+            "caption_status": "drafted",
+            "caption_issues": [],
+            "hashtags_suggested": [
+              "#عمان",
+              "#الاردن"
+            ]
+          }
+        ],
+        "blocked_topics": [],
+        "assumptions": [
+          "Plan is rule-based from 89 posts (2026-05-30 to 2026-11-24); small samples may reduce confidence.",
+          "Captions are not written yet (caption_draft is null until the LLM stage).",
+          "Season dates are approximate and not confirmed by the shop owner."
+        ],
+        "llm": {
+          "provider": "anthropic",
+          "model": "claude-sonnet-5-5"
+        },
+        "posts": [
+          {
+            "platform": "instagram",
+            "caption": "تقدرو تدفعو كاش أو عن طريق كليك، والعربون بيختلف حسب قيمة الطلب 💳\nعنا الدفع سهل ومرتب، وإذا حابين تعرفو التفاصيل لطلبكم احنا بالخدمة.\nراسلونا على الخاص 📩",
+            "hashtags": [
+              "#عمان",
+              "#الاردن"
+            ],
+            "suggested_time": "2026-12-21 21:00"
+          },
+          {
+            "platform": "instagram",
+            "caption": "جاية عرستك سنة 2027 وبلشتي تفكري بغرفة النوم؟ 🤍\nعنا غرف نوم لعرسان 2027، وفي أكثر من فكرة تشوفوها بالسلايدات.\nإذا حابين تعرفوا أكثر، راسلونا على الخاص.",
+            "hashtags": [
+              "#عمان",
+              "#الاردن"
+            ],
+            "suggested_time": "2026-12-23 21:00"
+          },
+          {
+            "platform": "instagram",
+            "caption": "التوصيل عنا داخل الأردن فقط، وما بنشحن لبرّا 🇯🇴\nحبينا نوضحها من الأول عشان تكون الصورة واضحة إلكم.\nإذا حابين تسألونا عن أي إشي، راسلونا على الخاص.",
+            "hashtags": [
+              "#عمان",
+              "#الاردن"
+            ],
+            "suggested_time": "2026-12-26 21:00"
+          },
+          {
+            "platform": "instagram",
+            "caption": "جهزتو سفرة الطعام والكنبات قبل رمضان؟\nعنا بنساعدكم تجهزوا سفرة الطعام والكنبات قبل ما يبلّش الشهر.\nإذا حابين تعرفوا أكثر، راسلونا على الخاص.",
+            "hashtags": [
+              "#عمان",
+              "#الاردن"
+            ],
+            "suggested_time": "2026-12-27 21:00"
+          }
+        ]
+      },
+      "sources": []
+    },
+    "seo.keyword_research": {
+      "request_id": "9bd9f896",
+      "agent": "seo",
+      "status": "escalated",
+      "reply": "تتطلب نتيجة SEO مراجعة مالك الشركة قبل اعتمادها أو اتخاذ إجراء بناءً عليها. ملاحظات: No search-volume data: keyword coverage counts observed mentions in supplied post captions and hashtags; it does not measure Google search demand. Hashtag counts are per post over the posts in the CSV; they can differ slightly from other reports. Coverage shows what captions and hashtags contain; it does not prove a keyword would bring customers.",
+      "escalate": true,
+      "escalation_reason": "الأدلة أو مؤشرات جودة نتيجة SEO غير مكتملة؛ يرجى من مالك الشركة مراجعتها وتأكيد المعلومات اللازمة قبل الاعتماد.",
+      "confidence": 0.0,
+      "data": {
+        "keywords": [
+          {
+            "keyword": "غرف نوم",
+            "type": "category",
+            "intent": "browse",
+            "source": "customer vocabulary (DMs + comments)",
+            "verified_on_google": false,
+            "posts_mentioning": 0,
+            "coverage": "gap",
+            "coverage_basis": "complete token/phrase mentions in supplied post captions and hashtags",
+            "median_views_when_mentioned": null,
+            "median_eng_rate_when_mentioned": null,
+            "sample_confidence": "low",
+            "recommendation_eligible": true,
+            "recommendation_hold_reason": null,
+            "related_faq_topics": [],
+            "related_customer_question_count": 0,
+            "question_signal_basis": null
+          },
+          {
+            "keyword": "غرف شبابية",
+            "type": "category",
+            "intent": "browse",
+            "source": "Highlights categories",
+            "verified_on_google": false,
+            "posts_mentioning": 0,
+            "coverage": "gap",
+            "coverage_basis": "complete token/phrase mentions in supplied post captions and hashtags",
+            "median_views_when_mentioned": null,
+            "median_eng_rate_when_mentioned": null,
+            "sample_confidence": "low",
+            "recommendation_eligible": false,
+            "recommendation_hold_reason": "No owner-approved project topic confirms this product or service for public recommendation",
+            "related_faq_topics": [],
+            "related_customer_question_count": 0,
+            "question_signal_basis": null
+          },
+          {
+            "keyword": "غرف فردية",
+            "type": "category",
+            "intent": "browse",
+            "source": "Highlights categories",
+            "verified_on_google": false,
+            "posts_mentioning": 0,
+            "coverage": "gap",
+            "coverage_basis": "complete token/phrase mentions in supplied post captions and hashtags",
+            "median_views_when_mentioned": null,
+            "median_eng_rate_when_mentioned": null,
+            "sample_confidence": "low",
+            "recommendation_eligible": false,
+            "recommendation_hold_reason": "No owner-approved project topic confirms this product or service for public recommendation",
+            "related_faq_topics": [],
+            "related_customer_question_count": 0,
+            "question_signal_basis": null
+          },
+          {
+            "keyword": "سرير / تخت",
+            "type": "category",
+            "intent": "browse",
+            "source": "customer vocabulary (DMs + comments)",
+            "verified_on_google": false,
+            "posts_mentioning": 1,
+            "coverage": "used",
+            "coverage_basis": "complete token/phrase mentions in supplied post captions and hashtags",
+            "median_views_when_mentioned": 31414.0,
+            "median_eng_rate_when_mentioned": 3.65,
+            "sample_confidence": "low",
+            "recommendation_eligible": true,
+            "recommendation_hold_reason": null,
+            "related_faq_topics": [
+              {
+                "topic": "sizes",
+                "count": 339
+              }
+            ],
+            "related_customer_question_count": 339,
+            "question_signal_basis": "broad related FAQ topic counts; not an exact phrase count or Google demand"
+          },
+          {
+            "keyword": "مفرد ونص",
+            "type": "category",
+            "intent": "browse",
+            "source": "customer vocabulary (DMs + comments)",
+            "verified_on_google": false,
+            "posts_mentioning": 0,
+            "coverage": "gap",
+            "coverage_basis": "complete token/phrase mentions in supplied post captions and hashtags",
+            "median_views_when_mentioned": null,
+            "median_eng_rate_when_mentioned": null,
+            "sample_confidence": "low",
+            "recommendation_eligible": true,
+            "recommendation_hold_reason": null,
+            "related_faq_topics": [
+              {
+                "topic": "sizes",
+                "count": 339
+              }
+            ],
+            "related_customer_question_count": 339,
+            "question_signal_basis": "broad related FAQ topic counts; not an exact phrase count or Google demand"
+          },
+          {
+            "keyword": "كينج سايز",
+            "type": "category",
+            "intent": "browse",
+            "source": "customer vocabulary (DMs + comments)",
+            "verified_on_google": false,
+            "posts_mentioning": 0,
+            "coverage": "gap",
+            "coverage_basis": "complete token/phrase mentions in supplied post captions and hashtags",
+            "median_views_when_mentioned": null,
+            "median_eng_rate_when_mentioned": null,
+            "sample_confidence": "low",
+            "recommendation_eligible": true,
+            "recommendation_hold_reason": null,
+            "related_faq_topics": [
+              {
+                "topic": "sizes",
+                "count": 339
+              }
+            ],
+            "related_customer_question_count": 339,
+            "question_signal_basis": "broad related FAQ topic counts; not an exact phrase count or Google demand"
+          },
+          {
+            "keyword": "كورنر",
+            "type": "category",
+            "intent": "browse",
+            "source": "customer vocabulary (DMs + comments)",
+            "verified_on_google": false,
+            "posts_mentioning": 1,
+            "coverage": "used",
+            "coverage_basis": "complete token/phrase mentions in supplied post captions and hashtags",
+            "median_views_when_mentioned": 73881.0,
+            "median_eng_rate_when_mentioned": 8.24,
+            "sample_confidence": "low",
+            "recommendation_eligible": true,
+            "recommendation_hold_reason": null,
+            "related_faq_topics": [],
+            "related_customer_question_count": 0,
+            "question_signal_basis": null
+          },
+          {
+            "keyword": "طقم كنب",
+            "type": "category",
+            "intent": "browse",
+            "source": "customer vocabulary (DMs + comments)",
+            "verified_on_google": false,
+            "posts_mentioning": 1,
+            "coverage": "used",
+            "coverage_basis": "complete token/phrase mentions in supplied post captions and hashtags",
+            "median_views_when_mentioned": 222824.0,
+            "median_eng_rate_when_mentioned": 5.88,
+            "sample_confidence": "low",
+            "recommendation_eligible": true,
+            "recommendation_hold_reason": null,
+            "related_faq_topics": [],
+            "related_customer_question_count": 0,
+            "question_signal_basis": null
+          },
+          {
+            "keyword": "سفرة",
+            "type": "category",
+            "intent": "browse",
+            "source": "customer vocabulary (DMs + comments)",
+            "verified_on_google": false,
+            "posts_mentioning": 2,
+            "coverage": "used",
+            "coverage_basis": "complete token/phrase mentions in supplied post captions and hashtags",
+            "median_views_when_mentioned": 42397.0,
+            "median_eng_rate_when_mentioned": 2.34,
+            "sample_confidence": "low",
+            "recommendation_eligible": true,
+            "recommendation_hold_reason": null,
+            "related_faq_topics": [],
+            "related_customer_question_count": 0,
+            "question_signal_basis": null
+          },
+          {
+            "keyword": "خزانة",
+            "type": "category",
+            "intent": "browse",
+            "source": "customer vocabulary (DMs + comments)",
+            "verified_on_google": false,
+            "posts_mentioning": 1,
+            "coverage": "used",
+            "coverage_basis": "complete token/phrase mentions in supplied post captions and hashtags",
+            "median_views_when_mentioned": 32702.0,
+            "median_eng_rate_when_mentioned": 2.75,
+            "sample_confidence": "low",
+            "recommendation_eligible": true,
+            "recommendation_hold_reason": null,
+            "related_faq_topics": [],
+            "related_customer_question_count": 0,
+            "question_signal_basis": null
+          },
+          {
+            "keyword": "تسريحة / تواليت",
+            "type": "category",
+            "intent": "browse",
+            "source": "customer vocabulary (DMs + comments)",
+            "verified_on_google": false,
+            "posts_mentioning": 0,
+            "coverage": "gap",
+            "coverage_basis": "complete token/phrase mentions in supplied post captions and hashtags",
+            "median_views_when_mentioned": null,
+            "median_eng_rate_when_mentioned": null,
+            "sample_confidence": "low",
+            "recommendation_eligible": false,
+            "recommendation_hold_reason": "No owner-approved project topic confirms this product or service for public recommendation",
+            "related_faq_topics": [],
+            "related_customer_question_count": 0,
+            "question_signal_basis": null
+          },
+          {
+            "keyword": "دريسنج روم",
+            "type": "category",
+            "intent": "browse",
+            "source": "customer vocabulary (DMs + comments)",
+            "verified_on_google": false,
+            "posts_mentioning": 0,
+            "coverage": "gap",
+            "coverage_basis": "complete token/phrase mentions in supplied post captions and hashtags",
+            "median_views_when_mentioned": null,
+            "median_eng_rate_when_mentioned": null,
+            "sample_confidence": "low",
+            "recommendation_eligible": true,
+            "recommendation_hold_reason": null,
+            "related_faq_topics": [],
+            "related_customer_question_count": 0,
+            "question_signal_basis": null
+          },
+          {
+            "keyword": "مكتب / بيرو",
+            "type": "category",
+            "intent": "browse",
+            "source": "customer vocabulary (DMs + comments)",
+            "verified_on_google": false,
+            "posts_mentioning": 0,
+            "coverage": "gap",
+            "coverage_basis": "complete token/phrase mentions in supplied post captions and hashtags",
+            "median_views_when_mentioned": null,
+            "median_eng_rate_when_mentioned": null,
+            "sample_confidence": "low",
+            "recommendation_eligible": false,
+            "recommendation_hold_reason": "No owner-approved project topic confirms this product or service for public recommendation",
+            "related_faq_topics": [],
+            "related_customer_question_count": 0,
+            "question_signal_basis": null
+          },
+          {
+            "keyword": "كومدينا",
+            "type": "category",
+            "intent": "browse",
+            "source": "customer vocabulary (DMs + comments)",
+            "verified_on_google": false,
+            "posts_mentioning": 0,
+            "coverage": "gap",
+            "coverage_basis": "complete token/phrase mentions in supplied post captions and hashtags",
+            "median_views_when_mentioned": null,
+            "median_eng_rate_when_mentioned": null,
+            "sample_confidence": "low",
+            "recommendation_eligible": false,
+            "recommendation_hold_reason": "No owner-approved project topic confirms this product or service for public recommendation",
+            "related_faq_topics": [],
+            "related_customer_question_count": 0,
+            "question_signal_basis": null
+          },
+          {
+            "keyword": "مراية",
+            "type": "category",
+            "intent": "browse",
+            "source": "customer vocabulary (DMs + comments)",
+            "verified_on_google": false,
+            "posts_mentioning": 0,
+            "coverage": "gap",
+            "coverage_basis": "complete token/phrase mentions in supplied post captions and hashtags",
+            "median_views_when_mentioned": null,
+            "median_eng_rate_when_mentioned": null,
+            "sample_confidence": "low",
+            "recommendation_eligible": false,
+            "recommendation_hold_reason": "No owner-approved project topic confirms this product or service for public recommendation",
+            "related_faq_topics": [],
+            "related_customer_question_count": 0,
+            "question_signal_basis": null
+          },
+          {
+            "keyword": "ببلز",
+            "type": "style",
+            "intent": "browse",
+            "source": "Highlights categories",
+            "verified_on_google": false,
+            "posts_mentioning": 0,
+            "coverage": "gap",
+            "coverage_basis": "complete token/phrase mentions in supplied post captions and hashtags",
+            "median_views_when_mentioned": null,
+            "median_eng_rate_when_mentioned": null,
+            "sample_confidence": "low",
+            "recommendation_eligible": true,
+            "recommendation_hold_reason": null,
+            "related_faq_topics": [],
+            "related_customer_question_count": 0,
+            "question_signal_basis": null
+          },
+          {
+            "keyword": "بوكليه",
+            "type": "style",
+            "intent": "browse",
+            "source": "Highlights categories",
+            "verified_on_google": false,
+            "posts_mentioning": 0,
+            "coverage": "gap",
+            "coverage_basis": "complete token/phrase mentions in supplied post captions and hashtags",
+            "median_views_when_mentioned": null,
+            "median_eng_rate_when_mentioned": null,
+            "sample_confidence": "low",
+            "recommendation_eligible": true,
+            "recommendation_hold_reason": null,
+            "related_faq_topics": [],
+            "related_customer_question_count": 0,
+            "question_signal_basis": null
+          },
+          {
+            "keyword": "تيدي",
+            "type": "style",
+            "intent": "browse",
+            "source": "Highlights categories",
+            "verified_on_google": false,
+            "posts_mentioning": 0,
+            "coverage": "gap",
+            "coverage_basis": "complete token/phrase mentions in supplied post captions and hashtags",
+            "median_views_when_mentioned": null,
+            "median_eng_rate_when_mentioned": null,
+            "sample_confidence": "low",
+            "recommendation_eligible": false,
+            "recommendation_hold_reason": "No owner-approved project topic confirms this product or service for public recommendation",
+            "related_faq_topics": [],
+            "related_customer_question_count": 0,
+            "question_signal_basis": null
+          },
+          {
+            "keyword": "تشسترفيلد",
+            "type": "style",
+            "intent": "browse",
+            "source": "Highlights categories",
+            "verified_on_google": false,
+            "posts_mentioning": 0,
+            "coverage": "gap",
+            "coverage_basis": "complete token/phrase mentions in supplied post captions and hashtags",
+            "median_views_when_mentioned": null,
+            "median_eng_rate_when_mentioned": null,
+            "sample_confidence": "low",
+            "recommendation_eligible": false,
+            "recommendation_hold_reason": "No owner-approved project topic confirms this product or service for public recommendation",
+            "related_faq_topics": [],
+            "related_customer_question_count": 0,
+            "question_signal_basis": null
+          },
+          {
+            "keyword": "قزاز مدخن",
+            "type": "style",
+            "intent": "browse",
+            "source": "Highlights categories",
+            "verified_on_google": false,
+            "posts_mentioning": 0,
+            "coverage": "gap",
+            "coverage_basis": "complete token/phrase mentions in supplied post captions and hashtags",
+            "median_views_when_mentioned": null,
+            "median_eng_rate_when_mentioned": null,
+            "sample_confidence": "low",
+            "recommendation_eligible": true,
+            "recommendation_hold_reason": null,
+            "related_faq_topics": [],
+            "related_customer_question_count": 0,
+            "question_signal_basis": null
+          },
+          {
+            "keyword": "كابيتونيه",
+            "type": "style",
+            "intent": "browse",
+            "source": "Highlights categories",
+            "verified_on_google": false,
+            "posts_mentioning": 0,
+            "coverage": "gap",
+            "coverage_basis": "complete token/phrase mentions in supplied post captions and hashtags",
+            "median_views_when_mentioned": null,
+            "median_eng_rate_when_mentioned": null,
+            "sample_confidence": "low",
+            "recommendation_eligible": false,
+            "recommendation_hold_reason": "No owner-approved project topic confirms this product or service for public recommendation",
+            "related_faq_topics": [],
+            "related_customer_question_count": 0,
+            "question_signal_basis": null
+          },
+          {
+            "keyword": "Tv unit",
+            "type": "style",
+            "intent": "browse",
+            "source": "Highlights categories",
+            "verified_on_google": false,
+            "posts_mentioning": 0,
+            "coverage": "gap",
+            "coverage_basis": "complete token/phrase mentions in supplied post captions and hashtags",
+            "median_views_when_mentioned": null,
+            "median_eng_rate_when_mentioned": null,
+            "sample_confidence": "low",
+            "recommendation_eligible": false,
+            "recommendation_hold_reason": "No owner-approved project topic confirms this product or service for public recommendation",
+            "related_faq_topics": [],
+            "related_customer_question_count": 0,
+            "question_signal_basis": null
+          },
+          {
+            "keyword": "غرف عرسان",
+            "type": "audience",
+            "intent": "browse",
+            "source": "customer vocabulary (DMs + comments)",
+            "verified_on_google": false,
+            "posts_mentioning": 1,
+            "coverage": "used",
+            "coverage_basis": "complete token/phrase mentions in supplied post captions and hashtags",
+            "median_views_when_mentioned": 27406.0,
+            "median_eng_rate_when_mentioned": 4.77,
+            "sample_confidence": "low",
+            "recommendation_eligible": true,
+            "recommendation_hold_reason": null,
+            "related_faq_topics": [],
+            "related_customer_question_count": 0,
+            "question_signal_basis": null
+          },
+          {
+            "keyword": "تفصيل",
+            "type": "service",
+            "intent": "buy",
+            "source": "customer vocabulary (DMs + comments)",
+            "verified_on_google": false,
+            "posts_mentioning": 3,
+            "coverage": "used",
+            "coverage_basis": "complete token/phrase mentions in supplied post captions and hashtags",
+            "median_views_when_mentioned": 66762.0,
+            "median_eng_rate_when_mentioned": 2.5,
+            "sample_confidence": "low",
+            "recommendation_eligible": false,
+            "recommendation_hold_reason": "Policy text says 'all our work is tailor-made' in one place and 'most' in another; the owner must say which products can be custom-made",
+            "related_faq_topics": [
+              {
+                "topic": "tailor",
+                "count": 120
+              }
+            ],
+            "related_customer_question_count": 120,
+            "question_signal_basis": "broad related FAQ topic counts; not an exact phrase count or Google demand"
+          },
+          {
+            "keyword": "توصيل",
+            "type": "service",
+            "intent": "service",
+            "source": "customer vocabulary (DMs + comments)",
+            "verified_on_google": false,
+            "posts_mentioning": 1,
+            "coverage": "used",
+            "coverage_basis": "complete token/phrase mentions in supplied post captions and hashtags",
+            "median_views_when_mentioned": 36348.0,
+            "median_eng_rate_when_mentioned": 11.31,
+            "sample_confidence": "low",
+            "recommendation_eligible": true,
+            "recommendation_hold_reason": null,
+            "related_faq_topics": [
+              {
+                "topic": "delivery_fees",
+                "count": 79
+              },
+              {
+                "topic": "delivery_abroad",
+                "count": 125
+              }
+            ],
+            "related_customer_question_count": 204,
+            "question_signal_basis": "broad related FAQ topic counts; not an exact phrase count or Google demand"
+          },
+          {
+            "keyword": "كفالة",
+            "type": "service",
+            "intent": "service",
+            "source": "customer vocabulary (DMs + comments)",
+            "verified_on_google": false,
+            "posts_mentioning": 0,
+            "coverage": "gap",
+            "coverage_basis": "complete token/phrase mentions in supplied post captions and hashtags",
+            "median_views_when_mentioned": null,
+            "median_eng_rate_when_mentioned": null,
+            "sample_confidence": "low",
+            "recommendation_eligible": true,
+            "recommendation_hold_reason": null,
+            "related_faq_topics": [
+              {
+                "topic": "warranty",
+                "count": 9
+              }
+            ],
+            "related_customer_question_count": 9,
+            "question_signal_basis": "broad related FAQ topic counts; not an exact phrase count or Google demand"
+          }
+        ],
+        "gaps": [
+          "غرف نوم",
+          "غرف شبابية",
+          "غرف فردية",
+          "مفرد ونص",
+          "كينج سايز",
+          "تسريحة / تواليت",
+          "دريسنج روم",
+          "مكتب / بيرو",
+          "كومدينا",
+          "مراية",
+          "ببلز",
+          "بوكليه",
+          "تيدي",
+          "تشسترفيلد",
+          "قزاز مدخن",
+          "كابيتونيه",
+          "Tv unit",
+          "كفالة"
+        ],
+        "priority_opportunities": [
+          {
+            "keyword": "مفرد ونص",
+            "posts_mentioning": 0,
+            "related_customer_question_count": 339,
+            "related_faq_topics": [
+              {
+                "topic": "sizes",
+                "count": 339
+              }
+            ],
+            "priority_basis": "ranked by related aggregated FAQ question count; no weighted score"
+          },
+          {
+            "keyword": "كينج سايز",
+            "posts_mentioning": 0,
+            "related_customer_question_count": 339,
+            "related_faq_topics": [
+              {
+                "topic": "sizes",
+                "count": 339
+              }
+            ],
+            "priority_basis": "ranked by related aggregated FAQ question count; no weighted score"
+          },
+          {
+            "keyword": "كفالة",
+            "posts_mentioning": 0,
+            "related_customer_question_count": 9,
+            "related_faq_topics": [
+              {
+                "topic": "warranty",
+                "count": 9
+              }
+            ],
+            "priority_basis": "ranked by related aggregated FAQ question count; no weighted score"
+          }
+        ],
+        "coverage_gaps_without_question_signal": [
+          "غرف نوم",
+          "دريسنج روم",
+          "ببلز",
+          "بوكليه",
+          "قزاز مدخن"
+        ],
+        "held_gaps": [
+          {
+            "keyword": "غرف شبابية",
+            "reason": "No owner-approved project topic confirms this product or service for public recommendation"
+          },
+          {
+            "keyword": "غرف فردية",
+            "reason": "No owner-approved project topic confirms this product or service for public recommendation"
+          },
+          {
+            "keyword": "تسريحة / تواليت",
+            "reason": "No owner-approved project topic confirms this product or service for public recommendation"
+          },
+          {
+            "keyword": "مكتب / بيرو",
+            "reason": "No owner-approved project topic confirms this product or service for public recommendation"
+          },
+          {
+            "keyword": "كومدينا",
+            "reason": "No owner-approved project topic confirms this product or service for public recommendation"
+          },
+          {
+            "keyword": "مراية",
+            "reason": "No owner-approved project topic confirms this product or service for public recommendation"
+          },
+          {
+            "keyword": "تيدي",
+            "reason": "No owner-approved project topic confirms this product or service for public recommendation"
+          },
+          {
+            "keyword": "تشسترفيلد",
+            "reason": "No owner-approved project topic confirms this product or service for public recommendation"
+          },
+          {
+            "keyword": "كابيتونيه",
+            "reason": "No owner-approved project topic confirms this product or service for public recommendation"
+          },
+          {
+            "keyword": "Tv unit",
+            "reason": "No owner-approved project topic confirms this product or service for public recommendation"
+          }
+        ],
+        "ranking_method": "Only gaps with an explicitly mapped FAQ topic are ordered, by aggregated customer-question count descending; no weighted score is used. Other coverage gaps are listed separately without an inferred priority. FAQ counts are broad intent signals, not exact keyword counts or Google search demand.",
+        "measurement_scope": {
+          "post_keyword_coverage": "observed token/phrase mentions in captions and hashtags of the supplied CSV",
+          "google_search_demand": "not measured; no Google search-volume or Search Console data is connected"
+        },
+        "hashtags": {
+          "posts": 89,
+          "posts_without_hashtags": 3,
+          "top": [
+            {
+              "tag": "#fyp",
+              "posts": 82
+            },
+            {
+              "tag": "#explore",
+              "posts": 52
+            },
+            {
+              "tag": "#furniture",
+              "posts": 38
+            },
+            {
+              "tag": "#post",
+              "posts": 37
+            },
+            {
+              "tag": "#jordan",
+              "posts": 27
+            },
+            {
+              "tag": "#love",
+              "posts": 27
+            },
+            {
+              "tag": "#reels",
+              "posts": 25
+            },
+            {
+              "tag": "#girl",
+              "posts": 17
+            },
+            {
+              "tag": "#women",
+              "posts": 17
+            },
+            {
+              "tag": "#trend",
+              "posts": 14
+            }
+          ],
+          "local_tags": {
+            "#amman": 4,
+            "#jo": 0,
+            "#jordan": 27,
+            "#الاردن": 1,
+            "#عمان": 0
+          },
+          "generic_share_pct": 62.7
+        },
+        "long_tail_ideas": [
+          {
+            "phrase": "غرف نوم عمان",
+            "kind": "local",
+            "verified_on_google": false,
+            "research_only": true,
+            "recommendation_eligible": true,
+            "hold_reason": null
+          },
+          {
+            "phrase": "اسعار غرف نوم",
+            "kind": "price",
+            "verified_on_google": false,
+            "research_only": true,
+            "recommendation_eligible": false,
+            "hold_reason": "Public price wording needs the owner's approval"
+          },
+          {
+            "phrase": "تفصيل غرف نوم",
+            "kind": "tailor",
+            "verified_on_google": false,
+            "research_only": true,
+            "recommendation_eligible": false,
+            "hold_reason": "Policy text says 'all our work is tailor-made' in one place and 'most' in another; the owner must say which products can be custom-made"
+          },
+          {
+            "phrase": "كورنر عمان",
+            "kind": "local",
+            "verified_on_google": false,
+            "research_only": true,
+            "recommendation_eligible": true,
+            "hold_reason": null
+          },
+          {
+            "phrase": "اسعار كورنر",
+            "kind": "price",
+            "verified_on_google": false,
+            "research_only": true,
+            "recommendation_eligible": false,
+            "hold_reason": "Public price wording needs the owner's approval"
+          },
+          {
+            "phrase": "تفصيل كورنر",
+            "kind": "tailor",
+            "verified_on_google": false,
+            "research_only": true,
+            "recommendation_eligible": false,
+            "hold_reason": "Policy text says 'all our work is tailor-made' in one place and 'most' in another; the owner must say which products can be custom-made"
+          },
+          {
+            "phrase": "طقم كنب عمان",
+            "kind": "local",
+            "verified_on_google": false,
+            "research_only": true,
+            "recommendation_eligible": true,
+            "hold_reason": null
+          },
+          {
+            "phrase": "اسعار طقم كنب",
+            "kind": "price",
+            "verified_on_google": false,
+            "research_only": true,
+            "recommendation_eligible": false,
+            "hold_reason": "Public price wording needs the owner's approval"
+          },
+          {
+            "phrase": "تفصيل طقم كنب",
+            "kind": "tailor",
+            "verified_on_google": false,
+            "research_only": true,
+            "recommendation_eligible": false,
+            "hold_reason": "Policy text says 'all our work is tailor-made' in one place and 'most' in another; the owner must say which products can be custom-made"
+          },
+          {
+            "phrase": "سفرة عمان",
+            "kind": "local",
+            "verified_on_google": false,
+            "research_only": true,
+            "recommendation_eligible": true,
+            "hold_reason": null
+          },
+          {
+            "phrase": "اسعار سفرة",
+            "kind": "price",
+            "verified_on_google": false,
+            "research_only": true,
+            "recommendation_eligible": false,
+            "hold_reason": "Public price wording needs the owner's approval"
+          },
+          {
+            "phrase": "تفصيل سفرة",
+            "kind": "tailor",
+            "verified_on_google": false,
+            "research_only": true,
+            "recommendation_eligible": false,
+            "hold_reason": "Policy text says 'all our work is tailor-made' in one place and 'most' in another; the owner must say which products can be custom-made"
+          },
+          {
+            "phrase": "خزانة عمان",
+            "kind": "local",
+            "verified_on_google": false,
+            "research_only": true,
+            "recommendation_eligible": true,
+            "hold_reason": null
+          },
+          {
+            "phrase": "اسعار خزانة",
+            "kind": "price",
+            "verified_on_google": false,
+            "research_only": true,
+            "recommendation_eligible": false,
+            "hold_reason": "Public price wording needs the owner's approval"
+          },
+          {
+            "phrase": "تفصيل خزانة",
+            "kind": "tailor",
+            "verified_on_google": false,
+            "research_only": true,
+            "recommendation_eligible": false,
+            "hold_reason": "Policy text says 'all our work is tailor-made' in one place and 'most' in another; the owner must say which products can be custom-made"
+          }
+        ],
+        "suggested_additions": {
+          "captions": [
+            "غرف نوم",
+            "مفرد ونص",
+            "كينج سايز",
+            "دريسنج روم",
+            "ببلز",
+            "بوكليه",
+            "قزاز مدخن"
+          ],
+          "gbp_description": [
+            "غرف نوم",
+            "سرير / تخت",
+            "مفرد ونص",
+            "كينج سايز",
+            "كورنر",
+            "طقم كنب",
+            "سفرة",
+            "خزانة"
+          ],
+          "future_website_pages": [
+            "غرف نوم",
+            "سرير / تخت",
+            "مفرد ونص",
+            "كينج سايز",
+            "كورنر",
+            "طقم كنب",
+            "سفرة",
+            "خزانة",
+            "دريسنج روم"
+          ]
+        },
+        "next_steps_manual": [
+          "Check each keyword in Google Autocomplete and Google Trends (no search-volume data exists here).",
+          "Collect 3-5 competitor names from the owner, then compare their Instagram and Google presence."
+        ],
+        "platforms": [],
+        "descriptions": []
+      },
+      "sources": []
+    },
+    "seo.digital_presence_audit": {
+      "request_id": "e3819b5f",
+      "agent": "seo",
+      "status": "success",
+      "reply": "تم إكمال الطلب. ملاحظات: Items marked unknown/needs_owner must be confirmed with the business owner before acting. Facts marked 'analysis doc' were copied from the team's analysis and not recomputed.",
+      "escalate": false,
+      "escalation_reason": null,
+      "confidence": 1.0,
+      "data": {
+        "company_id": "lemon",
+        "facts": {
+          "has_website": {
+            "value": false,
+            "source": "Confirmed directly by the business owner; consistent with verified website_url absence.",
+            "verified": true,
+            "verification_status": "verified"
+          },
+          "google_business_profile": {
+            "value": false,
+            "source": "team report (not checked on Google): the bio link is a map pin, not a business profile",
+            "verified": false,
+            "verification_status": "unverified"
+          },
+          "bio_link_pin": {
+            "value": {
+              "type": "google_maps_pin",
+              "host": "maps.google.com",
+              "lat": 31.887819,
+              "lng": 35.911819
+            },
+            "source": "bio link on the Instagram page (coordinates pin)",
+            "verified": false,
+            "verification_status": "unverified"
+          },
+          "whatsapp_business": {
+            "value": false,
+            "source": "owner answers (Q8)",
+            "verified": true,
+            "verification_status": "verified"
+          },
+          "opening_hours": {
+            "value": "Sat-Thu 11:00-21:00, Fri 14:00-20:00",
+            "source": "owner answers (Q18)",
+            "verified": true,
+            "verification_status": "verified"
+          },
+          "address_confirmed": {
+            "value": false,
+            "source": "analysis doc: two different map links; owner Q18 still open",
+            "verified": false,
+            "verification_status": "unverified"
+          },
+          "location_question_count": {
+            "value": 334,
+            "source": "faq_full.csv aggregate: 127 DMs + 207 comments ask where the store is (analysis doc says 172, an older count)",
+            "verified": false,
+            "verification_status": "observed"
+          },
+          "primary_google_category": {
+            "value": null,
+            "source": "Google Business Profile category was not checked",
+            "verified": false,
+            "verification_status": "unverified"
+          },
+          "photo_portfolio": {
+            "value": "Some Highlights (desks, chairs, TV units) look like inspiration images, not the store's work",
+            "source": "analysis doc (not recomputed)",
+            "verified": false,
+            "verification_status": "observed"
+          },
+          "review_response_policy": {
+            "value": "Negative comments are hurting the store's image (business case)",
+            "source": "business case",
+            "verified": false,
+            "verification_status": "observed"
+          },
+          "official_contact_number": {
+            "value": null,
+            "source": "owner confirmation required",
+            "verified": false,
+            "verification_status": "unverified"
+          },
+          "service_catalog_scope": {
+            "value": "Customization scope is unresolved",
+            "source": "owner confirmation required",
+            "verified": false,
+            "verification_status": "unverified"
+          }
+        },
+        "checklist": [
+          {
+            "id": "create_gbp",
+            "priority": 1,
+            "title": "Verify whether a Google Business Profile already exists",
+            "status": "unknown",
+            "owner_input_needed": true,
+            "why": "The available team report was not checked on Google; confirm the current status before creating or changing a listing.",
+            "source": "team report (not checked on Google): the bio link is a map pin, not a business profile"
+          },
+          {
+            "id": "confirm_address_pin",
+            "priority": 1,
+            "status": "needs_owner",
+            "owner_input_needed": true,
+            "title": "Confirm that the pin in the bio link (31.887819, 35.911819) is the real store entrance, and settle the second map link",
+            "why": "'Where are you?' is asked 334 times, so a wrong pin hurts directly.",
+            "source": "analysis doc: two different map links; owner Q18 still open"
+          },
+          {
+            "id": "publish_hours",
+            "priority": 1,
+            "status": "ready",
+            "owner_input_needed": false,
+            "why": "Confirmed by the owner; only needs to be entered on the profile.",
+            "title": "Publish opening hours: Sat-Thu 11:00-21:00, Fri 14:00-20:00",
+            "source": "owner answers (Q18)"
+          },
+          {
+            "id": "official_contact",
+            "priority": 2,
+            "title": "Choose one official contact number to show publicly",
+            "status": "needs_owner",
+            "owner_input_needed": true,
+            "why": "There is no WhatsApp Business; customers mention a phone number in comments.",
+            "source": "owner answers (Q8)"
+          },
+          {
+            "id": "primary_category",
+            "priority": 2,
+            "title": "Verify the current primary category before changing it",
+            "status": "unknown",
+            "owner_input_needed": true,
+            "why": "The current Google Business Profile category has not been verified.",
+            "source": "Google Business Profile category was not checked"
+          },
+          {
+            "id": "real_photos",
+            "priority": 2,
+            "title": "Upload photos of real delivered work only",
+            "status": "missing",
+            "owner_input_needed": true,
+            "why": "Some Highlights (desks, chairs, TV units) look like inspiration images, not the store's work",
+            "source": "analysis doc (not recomputed)"
+          },
+          {
+            "id": "review_policy",
+            "priority": 2,
+            "title": "Agree who replies to reviews, and the tone",
+            "status": "needs_owner",
+            "owner_input_needed": true,
+            "why": "Negative comments are hurting the store's image (business case)",
+            "source": "business case"
+          },
+          {
+            "id": "bio_link",
+            "priority": 3,
+            "title": "Confirm that the Instagram bio link points to the correct store location",
+            "status": "unknown",
+            "owner_input_needed": true,
+            "why": "The store-location pin has not been confirmed as the correct store entrance.",
+            "source": "bio link on the Instagram page (coordinates pin)"
+          },
+          {
+            "id": "services_list",
+            "priority": 3,
+            "title": "Confirm the service and product list before adding profile content",
+            "status": "needs_owner",
+            "owner_input_needed": true,
+            "why": "Only owner-confirmed products and services should be listed; customization scope is unresolved.",
+            "source": "owner confirmation required"
+          },
+          {
+            "id": "website_plan",
+            "priority": 3,
+            "title": "Ask whether the owner wants to create a website in the future",
+            "status": "needs_owner",
+            "owner_input_needed": true,
+            "why": "The owner confirmed that no website currently exists. Ask about future plans before recommending a website project. Source: Confirmed directly by the business owner; consistent with verified website_url absence.",
+            "source": "Confirmed directly by the business owner; consistent with verified website_url absence."
+          }
+        ],
+        "summary": {
+          "items": 10,
+          "by_status": {
+            "unknown": 3,
+            "needs_owner": 5,
+            "ready": 1,
+            "missing": 1
+          },
+          "top_actions": [
+            "create_gbp",
+            "confirm_address_pin",
+            "publish_hours"
+          ]
+        },
+        "platforms": [
+          {
+            "id": "create_gbp",
+            "priority": 1,
+            "title": "Verify whether a Google Business Profile already exists",
+            "status": "unknown",
+            "owner_input_needed": true,
+            "why": "The available team report was not checked on Google; confirm the current status before creating or changing a listing.",
+            "source": "team report (not checked on Google): the bio link is a map pin, not a business profile"
+          },
+          {
+            "id": "confirm_address_pin",
+            "priority": 1,
+            "status": "needs_owner",
+            "owner_input_needed": true,
+            "title": "Confirm that the pin in the bio link (31.887819, 35.911819) is the real store entrance, and settle the second map link",
+            "why": "'Where are you?' is asked 334 times, so a wrong pin hurts directly.",
+            "source": "analysis doc: two different map links; owner Q18 still open"
+          },
+          {
+            "id": "publish_hours",
+            "priority": 1,
+            "status": "ready",
+            "owner_input_needed": false,
+            "why": "Confirmed by the owner; only needs to be entered on the profile.",
+            "title": "Publish opening hours: Sat-Thu 11:00-21:00, Fri 14:00-20:00",
+            "source": "owner answers (Q18)"
+          },
+          {
+            "id": "official_contact",
+            "priority": 2,
+            "title": "Choose one official contact number to show publicly",
+            "status": "needs_owner",
+            "owner_input_needed": true,
+            "why": "There is no WhatsApp Business; customers mention a phone number in comments.",
+            "source": "owner answers (Q8)"
+          },
+          {
+            "id": "primary_category",
+            "priority": 2,
+            "title": "Verify the current primary category before changing it",
+            "status": "unknown",
+            "owner_input_needed": true,
+            "why": "The current Google Business Profile category has not been verified.",
+            "source": "Google Business Profile category was not checked"
+          },
+          {
+            "id": "real_photos",
+            "priority": 2,
+            "title": "Upload photos of real delivered work only",
+            "status": "missing",
+            "owner_input_needed": true,
+            "why": "Some Highlights (desks, chairs, TV units) look like inspiration images, not the store's work",
+            "source": "analysis doc (not recomputed)"
+          },
+          {
+            "id": "review_policy",
+            "priority": 2,
+            "title": "Agree who replies to reviews, and the tone",
+            "status": "needs_owner",
+            "owner_input_needed": true,
+            "why": "Negative comments are hurting the store's image (business case)",
+            "source": "business case"
+          },
+          {
+            "id": "bio_link",
+            "priority": 3,
+            "title": "Confirm that the Instagram bio link points to the correct store location",
+            "status": "unknown",
+            "owner_input_needed": true,
+            "why": "The store-location pin has not been confirmed as the correct store entrance.",
+            "source": "bio link on the Instagram page (coordinates pin)"
+          },
+          {
+            "id": "services_list",
+            "priority": 3,
+            "title": "Confirm the service and product list before adding profile content",
+            "status": "needs_owner",
+            "owner_input_needed": true,
+            "why": "Only owner-confirmed products and services should be listed; customization scope is unresolved.",
+            "source": "owner confirmation required"
+          },
+          {
+            "id": "website_plan",
+            "priority": 3,
+            "title": "Ask whether the owner wants to create a website in the future",
+            "status": "needs_owner",
+            "owner_input_needed": true,
+            "why": "The owner confirmed that no website currently exists. Ask about future plans before recommending a website project. Source: Confirmed directly by the business owner; consistent with verified website_url absence.",
+            "source": "Confirmed directly by the business owner; consistent with verified website_url absence."
+          }
+        ],
+        "keywords": [],
+        "descriptions": []
+      },
+      "sources": []
+    },
+    "seo.compare_competitors": {
+      "request_id": "1112dd1a",
+      "agent": "seo",
+      "status": "escalated",
+      "reply": "تتطلب نتيجة SEO مراجعة مالك الشركة قبل اعتمادها أو اتخاذ إجراء بناءً عليها. ملاحظات: Competitor candidates and their fields are not treated as verified without a source and verification date. Directory review counts are retained for provenance but are not used to select or rank competitors. Competitor comparison is incomplete; confirm relevance with the owner and collect dated sources (see result.how_to_collect).",
+      "escalate": true,
+      "escalation_reason": "يلزم من مالك الشركة تأكيد صلة المنافسين ونطاق السوق قبل اعتماد المقارنة.",
+      "confidence": 0.0,
+      "data": {
+        "company": {
+          "name": "LeMoN",
+          "has_website": false,
+          "has_website_verified": true,
+          "has_website_status": "verified",
+          "has_website_source": "Confirmed directly by the business owner; consistent with verified website_url absence.",
+          "has_website_verified_at": null,
+          "has_google_business_profile": null,
+          "google_business_profile_verified": false,
+          "google_business_profile_status": "unverified",
+          "google_business_profile_source": "team report (not checked on Google): the bio link is a map pin, not a business profile",
+          "google_business_profile_verified_at": null,
+          "instagram": null,
+          "instagram_status": "unverified",
+          "instagram_source": null,
+          "instagram_verified_at": null,
+          "google_rating": null,
+          "google_rating_verified": false,
+          "google_rating_status": "not_provided",
+          "google_rating_verified_at": null,
+          "google_reviews": null,
+          "google_reviews_verified": false,
+          "google_reviews_status": "not_provided",
+          "google_reviews_verified_at": null
+        },
+        "competitors": [
+          {
+            "name": "Taboosh Center (طبوش سنتر)",
+            "area": "Queen Rania St, Amman",
+            "segment": "bedroom furniture",
+            "directory_reviews": 28,
+            "instagram": null,
+            "has_website": null,
+            "has_google_business_profile": null,
+            "google_rating": null,
+            "google_reviews": null,
+            "confirmed_by_owner": false,
+            "directory_source": "arabplaces.com, Amman bedroom-furniture list",
+            "selected_by": "most reviews in that directory list (a weak proxy for size)",
+            "source": null,
+            "field_sources": null,
+            "selection_rationale": "Candidate supplied from a source record; no competitor strength ranking was inferred.",
+            "historical_selection_rationale": "most reviews in that directory list (a weak proxy for size)",
+            "verification_status": "not_owner_confirmed",
+            "field_provenance": {
+              "area": {
+                "source": null,
+                "checked_at": null,
+                "source_type": null,
+                "status": "unverified_or_missing_source_date"
+              },
+              "segment": {
+                "source": null,
+                "checked_at": null,
+                "source_type": null,
+                "status": "unverified_or_missing_source_date"
+              },
+              "instagram": {
+                "source": null,
+                "checked_at": null,
+                "source_type": null,
+                "status": "unverified_or_missing_source_date"
+              },
+              "has_website": {
+                "source": null,
+                "checked_at": null,
+                "source_type": null,
+                "status": "unverified_or_missing_source_date"
+              },
+              "has_google_business_profile": {
+                "source": null,
+                "checked_at": null,
+                "source_type": null,
+                "status": "unverified_or_missing_source_date"
+              },
+              "google_rating": {
+                "source": null,
+                "checked_at": null,
+                "source_type": null,
+                "status": "unverified_or_missing_source_date"
+              },
+              "google_reviews": {
+                "source": null,
+                "checked_at": null,
+                "source_type": null,
+                "status": "unverified_or_missing_source_date"
+              },
+              "directory_reviews": {
+                "source": "arabplaces.com, Amman bedroom-furniture list",
+                "checked_at": null,
+                "source_type": null,
+                "status": "unverified_or_missing_source_date"
+              }
+            },
+            "unverified_required_fields": [
+              "area",
+              "segment",
+              "instagram",
+              "has_website",
+              "has_google_business_profile",
+              "google_rating",
+              "google_reviews"
+            ],
+            "selection_status": "pending_owner_confirmation",
+            "channel_comparisons": {
+              "instagram": {
+                "candidate": {
+                  "value": null,
+                  "source": null,
+                  "checked_at": null,
+                  "source_type": null,
+                  "status": "unverified_or_missing_source_date"
+                },
+                "company": {
+                  "value": null,
+                  "status": "unverified",
+                  "source": null,
+                  "checked_at": null
+                },
+                "comparable": false,
+                "comparison_status": "needs_verified_data",
+                "lemon": {
+                  "value": null,
+                  "status": "unverified",
+                  "source": null,
+                  "checked_at": null
+                }
+              },
+              "has_website": {
+                "candidate": {
+                  "value": null,
+                  "source": null,
+                  "checked_at": null,
+                  "source_type": null,
+                  "status": "unverified_or_missing_source_date"
+                },
+                "company": {
+                  "value": false,
+                  "status": "verified",
+                  "source": "Confirmed directly by the business owner; consistent with verified website_url absence.",
+                  "checked_at": null
+                },
+                "comparable": false,
+                "comparison_status": "needs_verified_data",
+                "lemon": {
+                  "value": false,
+                  "status": "verified",
+                  "source": "Confirmed directly by the business owner; consistent with verified website_url absence.",
+                  "checked_at": null
+                }
+              },
+              "has_google_business_profile": {
+                "candidate": {
+                  "value": null,
+                  "source": null,
+                  "checked_at": null,
+                  "source_type": null,
+                  "status": "unverified_or_missing_source_date"
+                },
+                "company": {
+                  "value": null,
+                  "status": "unverified",
+                  "source": "team report (not checked on Google): the bio link is a map pin, not a business profile",
+                  "checked_at": null
+                },
+                "comparable": false,
+                "comparison_status": "needs_verified_data",
+                "lemon": {
+                  "value": null,
+                  "status": "unverified",
+                  "source": "team report (not checked on Google): the bio link is a map pin, not a business profile",
+                  "checked_at": null
+                }
+              },
+              "google_rating": {
+                "candidate": {
+                  "value": null,
+                  "source": null,
+                  "checked_at": null,
+                  "source_type": null,
+                  "status": "unverified_or_missing_source_date"
+                },
+                "company": {
+                  "value": null,
+                  "status": "not_provided",
+                  "source": null,
+                  "checked_at": null
+                },
+                "comparable": false,
+                "comparison_status": "needs_verified_data",
+                "lemon": {
+                  "value": null,
+                  "status": "not_provided",
+                  "source": null,
+                  "checked_at": null
+                }
+              },
+              "google_reviews": {
+                "candidate": {
+                  "value": null,
+                  "source": null,
+                  "checked_at": null,
+                  "source_type": null,
+                  "status": "unverified_or_missing_source_date"
+                },
+                "company": {
+                  "value": null,
+                  "status": "not_provided",
+                  "source": null,
+                  "checked_at": null
+                },
+                "comparable": false,
+                "comparison_status": "needs_verified_data",
+                "lemon": {
+                  "value": null,
+                  "status": "not_provided",
+                  "source": null,
+                  "checked_at": null
+                }
+              }
+            },
+            "relevance_assessment": {
+              "supplied_segment": "bedroom furniture",
+              "supplied_area": "Queen Rania St, Amman",
+              "product_segment": {
+                "status": "matches_confirmed_product_category",
+                "matched_confirmed_categories": [
+                  "bedroom"
+                ]
+              },
+              "local_market": "unknown_until_LeMoN_store_area_is_owner_confirmed"
+            }
+          },
+          {
+            "name": "Lucera Designo",
+            "area": "Mecca St, Amman",
+            "segment": "bedroom furniture",
+            "directory_reviews": 11,
+            "instagram": null,
+            "has_website": null,
+            "has_google_business_profile": null,
+            "google_rating": null,
+            "google_reviews": null,
+            "confirmed_by_owner": false,
+            "directory_source": "arabplaces.com, Amman bedroom-furniture list",
+            "selected_by": "second most reviews in that directory list (a weak proxy for size)",
+            "source": null,
+            "field_sources": null,
+            "selection_rationale": "Candidate supplied from a source record; no competitor strength ranking was inferred.",
+            "historical_selection_rationale": "second most reviews in that directory list (a weak proxy for size)",
+            "verification_status": "not_owner_confirmed",
+            "field_provenance": {
+              "area": {
+                "source": null,
+                "checked_at": null,
+                "source_type": null,
+                "status": "unverified_or_missing_source_date"
+              },
+              "segment": {
+                "source": null,
+                "checked_at": null,
+                "source_type": null,
+                "status": "unverified_or_missing_source_date"
+              },
+              "instagram": {
+                "source": null,
+                "checked_at": null,
+                "source_type": null,
+                "status": "unverified_or_missing_source_date"
+              },
+              "has_website": {
+                "source": null,
+                "checked_at": null,
+                "source_type": null,
+                "status": "unverified_or_missing_source_date"
+              },
+              "has_google_business_profile": {
+                "source": null,
+                "checked_at": null,
+                "source_type": null,
+                "status": "unverified_or_missing_source_date"
+              },
+              "google_rating": {
+                "source": null,
+                "checked_at": null,
+                "source_type": null,
+                "status": "unverified_or_missing_source_date"
+              },
+              "google_reviews": {
+                "source": null,
+                "checked_at": null,
+                "source_type": null,
+                "status": "unverified_or_missing_source_date"
+              },
+              "directory_reviews": {
+                "source": "arabplaces.com, Amman bedroom-furniture list",
+                "checked_at": null,
+                "source_type": null,
+                "status": "unverified_or_missing_source_date"
+              }
+            },
+            "unverified_required_fields": [
+              "area",
+              "segment",
+              "instagram",
+              "has_website",
+              "has_google_business_profile",
+              "google_rating",
+              "google_reviews"
+            ],
+            "selection_status": "pending_owner_confirmation",
+            "channel_comparisons": {
+              "instagram": {
+                "candidate": {
+                  "value": null,
+                  "source": null,
+                  "checked_at": null,
+                  "source_type": null,
+                  "status": "unverified_or_missing_source_date"
+                },
+                "company": {
+                  "value": null,
+                  "status": "unverified",
+                  "source": null,
+                  "checked_at": null
+                },
+                "comparable": false,
+                "comparison_status": "needs_verified_data",
+                "lemon": {
+                  "value": null,
+                  "status": "unverified",
+                  "source": null,
+                  "checked_at": null
+                }
+              },
+              "has_website": {
+                "candidate": {
+                  "value": null,
+                  "source": null,
+                  "checked_at": null,
+                  "source_type": null,
+                  "status": "unverified_or_missing_source_date"
+                },
+                "company": {
+                  "value": false,
+                  "status": "verified",
+                  "source": "Confirmed directly by the business owner; consistent with verified website_url absence.",
+                  "checked_at": null
+                },
+                "comparable": false,
+                "comparison_status": "needs_verified_data",
+                "lemon": {
+                  "value": false,
+                  "status": "verified",
+                  "source": "Confirmed directly by the business owner; consistent with verified website_url absence.",
+                  "checked_at": null
+                }
+              },
+              "has_google_business_profile": {
+                "candidate": {
+                  "value": null,
+                  "source": null,
+                  "checked_at": null,
+                  "source_type": null,
+                  "status": "unverified_or_missing_source_date"
+                },
+                "company": {
+                  "value": null,
+                  "status": "unverified",
+                  "source": "team report (not checked on Google): the bio link is a map pin, not a business profile",
+                  "checked_at": null
+                },
+                "comparable": false,
+                "comparison_status": "needs_verified_data",
+                "lemon": {
+                  "value": null,
+                  "status": "unverified",
+                  "source": "team report (not checked on Google): the bio link is a map pin, not a business profile",
+                  "checked_at": null
+                }
+              },
+              "google_rating": {
+                "candidate": {
+                  "value": null,
+                  "source": null,
+                  "checked_at": null,
+                  "source_type": null,
+                  "status": "unverified_or_missing_source_date"
+                },
+                "company": {
+                  "value": null,
+                  "status": "not_provided",
+                  "source": null,
+                  "checked_at": null
+                },
+                "comparable": false,
+                "comparison_status": "needs_verified_data",
+                "lemon": {
+                  "value": null,
+                  "status": "not_provided",
+                  "source": null,
+                  "checked_at": null
+                }
+              },
+              "google_reviews": {
+                "candidate": {
+                  "value": null,
+                  "source": null,
+                  "checked_at": null,
+                  "source_type": null,
+                  "status": "unverified_or_missing_source_date"
+                },
+                "company": {
+                  "value": null,
+                  "status": "not_provided",
+                  "source": null,
+                  "checked_at": null
+                },
+                "comparable": false,
+                "comparison_status": "needs_verified_data",
+                "lemon": {
+                  "value": null,
+                  "status": "not_provided",
+                  "source": null,
+                  "checked_at": null
+                }
+              }
+            },
+            "relevance_assessment": {
+              "supplied_segment": "bedroom furniture",
+              "supplied_area": "Mecca St, Amman",
+              "product_segment": {
+                "status": "matches_confirmed_product_category",
+                "matched_confirmed_categories": [
+                  "bedroom"
+                ]
+              },
+              "local_market": "unknown_until_LeMoN_store_area_is_owner_confirmed"
+            }
+          },
+          {
+            "name": "Family House Furniture",
+            "area": "Mecca St, Amman",
+            "segment": "bedroom furniture",
+            "directory_reviews": 7,
+            "instagram": null,
+            "has_website": null,
+            "has_google_business_profile": null,
+            "google_rating": null,
+            "google_reviews": null,
+            "confirmed_by_owner": false,
+            "directory_source": "arabplaces.com, Amman bedroom-furniture list",
+            "selected_by": "tied for third most reviews in that directory list (a weak proxy for size)",
+            "source": null,
+            "field_sources": null,
+            "selection_rationale": "Candidate supplied from a source record; no competitor strength ranking was inferred.",
+            "historical_selection_rationale": "tied for third most reviews in that directory list (a weak proxy for size)",
+            "verification_status": "not_owner_confirmed",
+            "field_provenance": {
+              "area": {
+                "source": null,
+                "checked_at": null,
+                "source_type": null,
+                "status": "unverified_or_missing_source_date"
+              },
+              "segment": {
+                "source": null,
+                "checked_at": null,
+                "source_type": null,
+                "status": "unverified_or_missing_source_date"
+              },
+              "instagram": {
+                "source": null,
+                "checked_at": null,
+                "source_type": null,
+                "status": "unverified_or_missing_source_date"
+              },
+              "has_website": {
+                "source": null,
+                "checked_at": null,
+                "source_type": null,
+                "status": "unverified_or_missing_source_date"
+              },
+              "has_google_business_profile": {
+                "source": null,
+                "checked_at": null,
+                "source_type": null,
+                "status": "unverified_or_missing_source_date"
+              },
+              "google_rating": {
+                "source": null,
+                "checked_at": null,
+                "source_type": null,
+                "status": "unverified_or_missing_source_date"
+              },
+              "google_reviews": {
+                "source": null,
+                "checked_at": null,
+                "source_type": null,
+                "status": "unverified_or_missing_source_date"
+              },
+              "directory_reviews": {
+                "source": "arabplaces.com, Amman bedroom-furniture list",
+                "checked_at": null,
+                "source_type": null,
+                "status": "unverified_or_missing_source_date"
+              }
+            },
+            "unverified_required_fields": [
+              "area",
+              "segment",
+              "instagram",
+              "has_website",
+              "has_google_business_profile",
+              "google_rating",
+              "google_reviews"
+            ],
+            "selection_status": "pending_owner_confirmation",
+            "channel_comparisons": {
+              "instagram": {
+                "candidate": {
+                  "value": null,
+                  "source": null,
+                  "checked_at": null,
+                  "source_type": null,
+                  "status": "unverified_or_missing_source_date"
+                },
+                "company": {
+                  "value": null,
+                  "status": "unverified",
+                  "source": null,
+                  "checked_at": null
+                },
+                "comparable": false,
+                "comparison_status": "needs_verified_data",
+                "lemon": {
+                  "value": null,
+                  "status": "unverified",
+                  "source": null,
+                  "checked_at": null
+                }
+              },
+              "has_website": {
+                "candidate": {
+                  "value": null,
+                  "source": null,
+                  "checked_at": null,
+                  "source_type": null,
+                  "status": "unverified_or_missing_source_date"
+                },
+                "company": {
+                  "value": false,
+                  "status": "verified",
+                  "source": "Confirmed directly by the business owner; consistent with verified website_url absence.",
+                  "checked_at": null
+                },
+                "comparable": false,
+                "comparison_status": "needs_verified_data",
+                "lemon": {
+                  "value": false,
+                  "status": "verified",
+                  "source": "Confirmed directly by the business owner; consistent with verified website_url absence.",
+                  "checked_at": null
+                }
+              },
+              "has_google_business_profile": {
+                "candidate": {
+                  "value": null,
+                  "source": null,
+                  "checked_at": null,
+                  "source_type": null,
+                  "status": "unverified_or_missing_source_date"
+                },
+                "company": {
+                  "value": null,
+                  "status": "unverified",
+                  "source": "team report (not checked on Google): the bio link is a map pin, not a business profile",
+                  "checked_at": null
+                },
+                "comparable": false,
+                "comparison_status": "needs_verified_data",
+                "lemon": {
+                  "value": null,
+                  "status": "unverified",
+                  "source": "team report (not checked on Google): the bio link is a map pin, not a business profile",
+                  "checked_at": null
+                }
+              },
+              "google_rating": {
+                "candidate": {
+                  "value": null,
+                  "source": null,
+                  "checked_at": null,
+                  "source_type": null,
+                  "status": "unverified_or_missing_source_date"
+                },
+                "company": {
+                  "value": null,
+                  "status": "not_provided",
+                  "source": null,
+                  "checked_at": null
+                },
+                "comparable": false,
+                "comparison_status": "needs_verified_data",
+                "lemon": {
+                  "value": null,
+                  "status": "not_provided",
+                  "source": null,
+                  "checked_at": null
+                }
+              },
+              "google_reviews": {
+                "candidate": {
+                  "value": null,
+                  "source": null,
+                  "checked_at": null,
+                  "source_type": null,
+                  "status": "unverified_or_missing_source_date"
+                },
+                "company": {
+                  "value": null,
+                  "status": "not_provided",
+                  "source": null,
+                  "checked_at": null
+                },
+                "comparable": false,
+                "comparison_status": "needs_verified_data",
+                "lemon": {
+                  "value": null,
+                  "status": "not_provided",
+                  "source": null,
+                  "checked_at": null
+                }
+              }
+            },
+            "relevance_assessment": {
+              "supplied_segment": "bedroom furniture",
+              "supplied_area": "Mecca St, Amman",
+              "product_segment": {
+                "status": "matches_confirmed_product_category",
+                "matched_confirmed_categories": [
+                  "bedroom"
+                ]
+              },
+              "local_market": "unknown_until_LeMoN_store_area_is_owner_confirmed"
+            }
+          }
+        ],
+        "missing": [
+          {
+            "name": "Taboosh Center (طبوش سنتر)",
+            "missing_fields": [
+              "instagram",
+              "has_website",
+              "has_google_business_profile",
+              "google_rating",
+              "google_reviews"
+            ]
+          },
+          {
+            "name": "Lucera Designo",
+            "missing_fields": [
+              "instagram",
+              "has_website",
+              "has_google_business_profile",
+              "google_rating",
+              "google_reviews"
+            ]
+          },
+          {
+            "name": "Family House Furniture",
+            "missing_fields": [
+              "instagram",
+              "has_website",
+              "has_google_business_profile",
+              "google_rating",
+              "google_reviews"
+            ]
+          }
+        ],
+        "gaps": [],
+        "selection_method": "Require owner confirmation, a match to a LeMoN-configured product or service category, a verified company target market, and verified date-stamped sources for competitor locality, Instagram, website, Google Business Profile presence, rating and review fields before comparison. Directory review counts are not used to select or rank competitors.",
+        "comparison_status": "needs_human",
+        "how_to_collect": [
+          "Open each competitor's Instagram and write the follower count and posting rhythm",
+          "Search the name on Google Maps and write the rating and review count",
+          "Check whether a website exists and note its main pages",
+          "Record the source URL and verification date separately for every field",
+          "Ask the owner to confirm these are LeMoN's real competitors"
+        ],
+        "lemon": {
+          "name": "LeMoN",
+          "has_website": false,
+          "has_website_verified": true,
+          "has_website_status": "verified",
+          "has_website_source": "Confirmed directly by the business owner; consistent with verified website_url absence.",
+          "has_website_verified_at": null,
+          "has_google_business_profile": null,
+          "google_business_profile_verified": false,
+          "google_business_profile_status": "unverified",
+          "google_business_profile_source": "team report (not checked on Google): the bio link is a map pin, not a business profile",
+          "google_business_profile_verified_at": null,
+          "instagram": null,
+          "instagram_status": "unverified",
+          "instagram_source": null,
+          "instagram_verified_at": null,
+          "google_rating": null,
+          "google_rating_verified": false,
+          "google_rating_status": "not_provided",
+          "google_rating_verified_at": null,
+          "google_reviews": null,
+          "google_reviews_verified": false,
+          "google_reviews_status": "not_provided",
+          "google_reviews_verified_at": null
+        },
+        "platforms": [],
+        "keywords": [],
+        "descriptions": []
+      },
+      "sources": []
+    },
+    "seo.search_console_performance": {
+      "request_id": "6e3a35c4",
+      "agent": "seo",
+      "status": "escalated",
+      "reply": "تتطلب نتيجة SEO مراجعة مالك الشركة قبل اعتمادها أو اتخاذ إجراء بناءً عليها. ملاحظات: يجب ربط حساب Google Search Console الخاص بهذه الشركة وتأكيد ملكية الموقع حتى نتمكن من عرض بيانات الأداء.",
+      "escalate": true,
+      "escalation_reason": "الأدلة أو مؤشرات جودة نتيجة SEO غير مكتملة؛ يرجى من مالك الشركة مراجعتها وتأكيد المعلومات اللازمة قبل الاعتماد.",
+      "confidence": 0.0,
+      "data": {
+        "setup_status": "not_configured",
+        "access_status": "not_checked",
+        "message": "يجب ربط حساب Google Search Console الخاص بهذه الشركة وتأكيد ملكية الموقع حتى نتمكن من عرض بيانات الأداء.",
+        "next_action": "connect_google_search_console",
+        "platforms": [],
+        "keywords": [],
+        "descriptions": []
+      },
+      "sources": []
+    },
+    "seo.website_seo": {
+      "request_id": "69091162",
+      "agent": "seo",
+      "status": "success",
+      "reply": "تم إكمال الطلب. ملاحظات: Website SEO is not applicable because the business owner confirmed that the business has no website.",
+      "escalate": false,
+      "escalation_reason": null,
+      "confidence": 1.0,
+      "data": {
+        "company_id": "lemon",
+        "setup_status": "not_applicable",
+        "website_url": null,
+        "website_url_status": "verified",
+        "website_url_source": "company_profile.website_url",
+        "website_url_verified_at": null,
+        "resolution_status": "confirmed_no_website",
+        "owner_confirmation_required": false,
+        "fetch_performed": false,
+        "note": "The business owner confirmed that the business has no website; no website audit or network request is applicable.",
+        "observed_at": null,
+        "audit_status": "not_applicable",
+        "http_status": null,
+        "response_headers": {},
+        "findings": {},
+        "measurement_scope": "Observed HTTP/HTML signals only; this does not establish Google ranking or indexing.",
+        "platforms": [],
+        "keywords": [],
+        "descriptions": []
+      },
+      "sources": []
+    }
+  }
+}
