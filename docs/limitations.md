@@ -16,6 +16,11 @@ _Status of the Main Agent integration: v0.9 (contract v1.3 accepted)._
 - **Everything runs locally.** Leen's server and n8n run on a developer machine; there is no public URL, so WhatsApp / Instagram webhooks and other people cannot reach the system yet.
 - **Logging goes to the local Postgres** (schema `mp`), not to Supabase.
 - **Marketing replies are long and technical**.
+- **Single caption on a specific topic is not supported.** A request like "اكتبلي كابشن لعرض غرف السفرة" still returns the default `write_captions` weekly result, because the adapter keeps the default for caption requests. Single caption on a specific topic needs topic support in Leen's `write_captions` (planned after Phase 4).
+- **Adapter task routing (`contract_v12_input.py`) uses keywords.** The Router only sends `marketing_request` / `seo_request`, so the task is chosen from Arabic keywords in the message (posting times and performance → `analyze_performance`, "N بوستات" → `posts_per_week` 1-14, website / digital presence / keywords with `top_n` for SEO). Anything unmatched keeps the old default (`write_captions` / `keyword_research`). Posting times come from the performance analysis of past posts (`by_time_slot`, `by_weekday`), not from a dedicated task.
+- **Not routed by the adapter:** `compare_competitors` and `search_console_performance` (the latter needs `start_date` / `end_date`).
+- **`website_seo` currently returns `audit_status = not_applicable`** for the test company (the profile says the owner confirmed there is no website), so no real website audit runs yet.
+- **`write_captions` can return `status = escalated`** with fewer posts than requested, because posts that need the owner's review are held back from `data.posts` (existing behaviour of Leen's agent).
 - **SEO `data.platforms` is empty** (the contract shape is `platforms:[{name,reason,source}]`, but the agent does not fill it yet).
 - **The dashboard company must use `company_id = 00000000-0000-4000-8000-000000000001`** (LeMoN). Leen's `company_map.json` maps this id to the `lemon` profile.
 - **The final 121-message Router test set has not been run yet.**
