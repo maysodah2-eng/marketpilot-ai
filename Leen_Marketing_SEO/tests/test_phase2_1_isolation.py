@@ -130,7 +130,7 @@ check("competitors: company-side source dates flow into channel comparisons",
       and company_channels["google_reviews"]["company"]["checked_at"] == "2026-02-04"
       and company_channels["instagram"]["company"]["checked_at"] == "2026-02-05")
 check("competitors: existing evidence statuses remain intact",
-      company_channels["has_website"]["company"]["status"] == "unverified"
+      company_channels["has_website"]["company"]["status"] == "verified"
       and company_channels["has_google_business_profile"]["company"]["status"] == "unverified"
       and company_channels["google_rating"]["company"]["status"] == "unverified")
 plain_comparison = compare_competitors([{"name": "Audit fixture candidate"}], profile=lemon)

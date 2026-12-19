@@ -190,6 +190,9 @@ size_item = {**BASE, "topic_key": "standard_sizes", "topic": TOPICS["standard_si
 check("guard: rejects confirmed size assigned to the wrong product", "assigns a confirmed size to the wrong product" in check_caption("الخزانة 6 متر والكورنر 240 سم، راسلينا على الخاص دايماً", size_item, strict_facts=True))
 check("guard: rejects sizes without product context", "does not talk about its topic" in check_caption("240 سم و5.5 متر، راسلينا على الخاص دايماً", size_item, strict_facts=True))
 check("guard: rejects warranty durations assigned to the wrong product", "assigns a confirmed warranty duration to the wrong product" in check_caption("الغرف مكفولة 3 سنين والكنب 4 سنين، راسلينا على الخاص", plain, strict_facts=True))
+check("guard: accepts confirmed warranty wording", check_caption("ضمان الغرف 4 سنين والكنب والسفرة والكورنر 3 سنين، راسلينا على الخاص", plain, strict_facts=True) == [])
+check("guard: rejects guarantee promises in warranty captions", "promises a guarantee" in check_caption("نضمن لك ضمان الغرف 4 سنين والكنب والسفرة والكورنر 3 سنين، راسلينا على الخاص", plain, strict_facts=True))
+
 
 # ---------- regression: second live run (the session had used the OLD guard; these captions must now be handled) ----------
 ALLAM_AREA = ("استمتع بأناقة وراحة أثاث Lemon. نتشرف بخدمتكم داخل المملكة الأردنية الهاشمية. تفضل بمراسلتنا الآن للحصول على تجربة مميزة وأسرع ردّ من فريقنا. "
@@ -284,7 +287,7 @@ check("task: owner-check items are held with the check reason",
                                       and i["check_reason"] in " ".join(i["caption_issues"])
                                       for i in owner_check_items))
 check("task: every eligible caption stays a draft and retains the owner-approval warning",
-      "owner must approve every one" in resp["reply"]
+      resp["data"].get("approval_required") is True
       and all(i["status"] == "draft" for i in items))
 check("task: hashtags come from the SEO keywords", all(i["hashtags_suggested"][:3] == ["#عمان", "#الاردن", "#غرف_نوم"] for i in items))
 check("task: the result says which model wrote it", resp["data"]["llm"]["model"] == "custom" and resp["data"]["llm"]["provider"] == "anthropic")
@@ -299,7 +302,7 @@ mixed_rejected = [i for i in mixed["data"]["items"] if i["caption_status"] == "r
 check("task: only the price owner hold and intentional warranty failure are rejected",
       mixed["status"] == "escalated" and [i["topic_key"] for i in mixed_rejected] == ["price_range", "warranty"]
       and all(i["caption_draft"] is None and i["caption_issues"] for i in mixed_rejected)
-      and "rejected" in mixed["reply"])
+      and "مراجعة مالك الشركة" in mixed["reply"])
 allbad = M.handle(req(), llm=lambda s, u: "عنا تقسيط مريح راسلينا على الخاص دايماً")
 check("task: all rejected -> escalated", allbad["status"] == "escalated" and allbad["escalate"] is True and validate_response(allbad) == [])
 def boom(system, user):

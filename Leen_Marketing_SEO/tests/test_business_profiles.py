@@ -42,8 +42,10 @@ check("profile: accepts all three evidence classes plus observed and unverified 
       {"verified", "estimated", "unverified", "observed"}.issubset(
           {profile.language.status, profile.website_url.status, profile.business_name.status,
            *(fact.status for fact in profile.facts.values())}))
-check("profile: keeps website and Google Business Profile explicitly unverified",
-      profile.website_url.value is None and profile.facts["has_website"].status == "unverified"
+check("profile: preserves verified website absence and unverified Google Business Profile",
+      profile.website_url.value is None and profile.website_url.status == "verified"
+      and profile.facts["has_website"].value is False
+      and profile.facts["has_website"].status == "verified"
       and profile.facts["google_business_profile"].status == "unverified")
 check("profile: preserves the existing location pin source and value",
       profile.facts["bio_link_pin"].value["lat"] == 31.887819

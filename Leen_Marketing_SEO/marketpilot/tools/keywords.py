@@ -6,6 +6,7 @@ from collections import Counter
 from marketpilot.tools.arabic import normalize
 from marketpilot.tools.question_counts import load_packaged
 from marketpilot.profiles import load_profile, resolve_data_path
+from marketpilot.tools.social_platforms import social_platform_recommendations
 
 _LOW_CONFIDENCE_MIN_POSTS = 10  # same small-sample threshold used in performance analysis
 
@@ -193,6 +194,7 @@ def research_keywords(df, top_n=8, profile=None):
             "future_website_pages": [r["keyword"] for r in coverage
                                       if r["type"] == "category" and r["recommendation_eligible"]],
         },
+        "social_platform_recommendations": social_platform_recommendations(profile),
         "next_steps_manual": [
             "Check each keyword in Google Autocomplete and Google Trends (no search-volume data exists here).",
             "Collect 3-5 competitor names from the owner, then compare their Instagram and Google presence.",

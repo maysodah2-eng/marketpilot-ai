@@ -38,7 +38,7 @@ check("plan: owner-held topics trigger v1.2 escalation", resp["status"] == "esca
       and (resp["confidence"] < 0.6 or any(item["needs_owner_check"] for item in resp["data"]["items"])))
 check("plan: JSON-serializable", bool(json.dumps(resp, ensure_ascii=False)))
 check("plan: approval requirement remains explicit in contract data",
-      "owner's approval" in resp["reply"])
+      resp["data"].get("approval_required") is True)
 plan = resp["data"]
 items = plan["items"]
 check("plan: 5 items", len(items) == 5)
@@ -67,7 +67,7 @@ check("plan: works without context and escalates when evidence or owner approval
       no_ctx["status"] == ("escalated" if no_ctx["confidence"] < 0.6
                             or any(item["needs_owner_check"] for item in no_ctx["data"]["items"])
                             else "success")
-      and "top_questions" in no_ctx["reply"])
+      and any("No top_questions in context" in warning for warning in no_ctx["data"].get("warnings", [])))
 for name, bad in [
     ("bad date", make_request("marketing", "plan_content", params={"posts_csv_path": CSV, "week_start": "30-11-2026"})),
     ("posts_per_week = 0", make_request("marketing", "plan_content", params={"posts_csv_path": CSV, "posts_per_week": 0})),
