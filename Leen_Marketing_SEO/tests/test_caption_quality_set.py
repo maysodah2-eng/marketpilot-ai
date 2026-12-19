@@ -91,7 +91,7 @@ check("quality set: owner-held price, fee and tailoring topics never reach LLM",
 check("quality set: owner holds preserve each check reason", all(row["check_reason"] and row["check_reason"] in " ".join(row["caption_issues"]) for row in held))
 check("quality set: drafted captions require owner approval and held items are not exposed as posts",
       "مراجعة مالك الشركة" in response["reply"]
-      and "owner must approve every one" in response["reply"]
+      and response["data"].get("approval_required") is True
       and all(row["status"] == "draft" for row in result_items)
       and len(response["data"]["posts"]) == 10
       and all(post["caption"] for post in response["data"]["posts"]))

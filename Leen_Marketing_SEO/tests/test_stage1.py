@@ -24,7 +24,7 @@ check("89 posts", r["summary"]["posts"] == 89)
 check("Carousel median views = 117981", [x for x in r["by_type"] if x["type"] == "Carousel"][0]["median_views"] == 117981.0)
 check("Reel median views = 36348", [x for x in r["by_type"] if x["type"] == "Reel"][0]["median_views"] == 36348.0)
 check("request_id is echoed back", resp["request_id"] == req["request_id"])
-check("analysis caveat remains in reply", "Correlation, not causation" in resp["reply"])
+check("analysis caveat remains in reply", "لا تثبت السبب" in resp["reply"] and any("Correlation, not causation" in warning for warning in resp["data"].get("warnings", [])))
 
 resp10 = handle(make_request("marketing", "analyze_performance", params={"posts_csv_path": CSV, "viral_n": 10}))
 check("viral_n=10 gives 39.9%", resp10["data"]["viral"]["share_of_total_views_pct"] == 39.9)
