@@ -99,7 +99,7 @@ def _rows(sql: str, params: tuple = ()) -> list[dict] | None:
 
 def _run(sql: str, params: tuple = ()) -> int | None:
     """INSERT / UPDATE. Returns how many rows changed (None = failed)."""
-    if not ok():
+    if settings.test_mode() or not ok():  # the usability test only reads
         return None
     try:
         with _connect() as conn:
@@ -247,7 +247,7 @@ def update_escalation(company_id: str, escalation_id: int, status: str, note: st
 # Conversations + messages (Role 5): the Router keeps no memory, so the dashboard keeps the chat
 # ---------------------------------------------------------------------------
 def start_conversation(company_id: str, channel: str, source: str) -> str | None:
-    if not (is_uuid(company_id) and has("conversations")):
+    if settings.test_mode() or not (is_uuid(company_id) and has("conversations")):
         return None
     rows = _rows("INSERT INTO mp.conversations (company_id, channel, source) VALUES (%s::uuid, %s, %s) RETURNING conversation_id",
                  (company_id, channel, source))

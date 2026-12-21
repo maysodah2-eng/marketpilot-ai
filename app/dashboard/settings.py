@@ -48,3 +48,8 @@ def env(name: str, default: str = "") -> str:
             if value:
                 return value
     return default
+
+
+def test_mode() -> bool:
+    """MARKETPILOT_TEST=1: the usability test (utils/usability.py). Works on a copy and never writes to the database."""
+    return os.environ.get("MARKETPILOT_TEST") == "1"

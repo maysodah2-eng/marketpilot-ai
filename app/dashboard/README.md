@@ -100,6 +100,21 @@ The token lasts 60 days and is renewed every week while the app runs. The daily 
 Numbers are kept in `data/projects/_instagram.json` (in `.gitignore`). The token is used for one company only:
 the pilot, or the one in `INSTAGRAM_COMPANY_ID`.
 
+## Usability test with 5 people (SUS)
+
+```powershell
+$env:MARKETPILOT_TEST="1"; python -m streamlit run app.py --server.port 8503
+```
+
+Open http://localhost:8503, log in with the demo account, and press **Start**. The tester gets 6 tasks (shown in the
+sidebar, with a timer), then the 10 SUS questions. **Results (for the team)** shows the average score and a CSV download.
+
+* It works on a copy of the pilot project (`data/test_projects/`), fresh for every tester. Real data is not changed
+  and nothing is written to the database. "Ask an agent" is real, so it uses the `ANTHROPIC_API_KEY`.
+* One tester at a time. Answers are kept in `data/usability_results.json` (not in GitHub): numbers only, no names.
+* Score: odd questions `answer - 1`, even questions `5 - answer`, sum x 2.5 = 0 to 100. The usual average is 68.
+* The Arabic questions are the team's own translation of the standard SUS (John Brooke, 1996).
+
 ## Connecting teammates' data (simple drop-folder)
 
 1. **Easiest:** put their files in `data/team/<project-id>/`

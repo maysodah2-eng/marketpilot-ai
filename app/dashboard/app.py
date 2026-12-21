@@ -9,8 +9,9 @@ from pathlib import Path
 import streamlit as st
 
 import instagram
+import settings
 from data import data_loader
-from utils import i18n, project_dialogs, state, ui
+from utils import i18n, project_dialogs, state, ui, usability
 from utils.i18n import t
 
 # Paths are relative to this file, so the app runs from any folder (e.g. app/dashboard/ in the team repo)
@@ -26,7 +27,9 @@ def _daily_followers():
     return instagram.start_daily_reader()  # reads the follower count every day (does nothing without INSTAGRAM_TOKEN)
 
 
-_daily_followers()
+TESTING = settings.test_mode()  # the usability test: one more page + a task card, on a copy of the data
+if not TESTING:
+    _daily_followers()
 
 # ---------------- Not logged in -> only the login / sign-up screen ----------------
 if "user" not in st.session_state:
@@ -45,16 +48,21 @@ state.init_state()
 pending = sum(1 for c in state.project()["content"] if c["status"] == "Pending")
 
 # ---------------- The 4 sections (simple flat menu) ----------------
-nav = st.navigation([
+pages = [
     st.Page("app_pages/store_setup.py", title=f"1 · {t('Project setup')}", icon=":material/storefront:"),
     st.Page("app_pages/data_input.py", title=f"2 · {t('Data input')}", icon=":material/edit_note:"),
-    st.Page("app_pages/dashboard.py", title=f"3 · {t('Dashboard')}", icon=":material/monitoring:", default=True),
+    st.Page("app_pages/dashboard.py", title=f"3 · {t('Dashboard')}", icon=":material/monitoring:", default=not TESTING),
     st.Page("app_pages/content_approval.py", title=f"4 · {t('Content approval')}" + (f" ({pending})" if pending else ""),
             icon=":material/fact_check:"),
-])
+]
+if TESTING:
+    pages.insert(0, st.Page("app_pages/usability_test.py", title=t("Usability test"), icon=":material/science:", default=True))
+nav = st.navigation(pages)
 
 # ---------------- Sidebar: which project is open ----------------
 with st.sidebar:
+    if TESTING:
+        usability.task_card()
     projects = data_loader.list_projects()
     ids = [p["id"] for p in projects]
     names = {p["id"]: p["name"] for p in projects}
