@@ -31,6 +31,7 @@ from pathlib import Path
 
 import pandas as pd
 
+import settings
 from data import mock_data
 
 # The pilot store (real data): the test company of database/main_agent/init.sql + the team's Instagram posts file.
@@ -38,7 +39,7 @@ PILOT = {"id": "lemon-furniture", "name": "LeMoN Furniture", "business_type": "F
          "company_id": "00000000-0000-4000-8000-000000000001"}
 
 DATA_DIR = Path(__file__).parent
-PROJECTS_DIR = DATA_DIR / "projects"
+PROJECTS_DIR = DATA_DIR / ("test_projects" if settings.test_mode() else "projects")  # the usability test uses a copy
 TEAM_DIR = DATA_DIR / "team"
 SETTINGS_FILE = PROJECTS_DIR / "_settings.json"
 

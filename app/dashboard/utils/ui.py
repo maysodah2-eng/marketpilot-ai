@@ -93,6 +93,12 @@ CSS = """
 [data-testid="stSidebarNav"] a[aria-current="page"] span,
 [data-testid="stSidebarNav"] a[aria-current="page"] [data-testid="stIconMaterial"] {color: var(--mp-primary-dark); font-weight: 800;}
 [data-testid="stSidebarUserContent"] {padding-top: .7rem; border-top: 1px solid rgba(255,255,255,.10); margin-top: .5rem;}
+/* usability test: the current task (utils/usability.py) */
+.st-key-ut_card {background: #FFFFFF; border-radius: 16px; padding: .9rem; margin-bottom: .6rem; gap: .45rem;}
+.st-key-ut_card > div {flex-shrink: 0 !important;}
+.mp-ut-t {color: #0F2A27; font-weight: 700; line-height: 1.6; padding-bottom: 1.3rem;}
+.st-key-card_ut_start li {text-align: start !important; line-height: 1.8;}
+.mp-ut-n {color: #0F5C52; font-size: .8rem; font-weight: 800;}
 [data-testid="stSidebarUserContent"] label p {color: #9FBDB5; font-size: .76rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;}
 
 /* ================= cards: any st.container(key="card_...") ================= */

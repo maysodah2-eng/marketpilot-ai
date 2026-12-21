@@ -84,7 +84,7 @@ def _plan(r: dict) -> None:
         + (f" · {ui.esc(i['check_reason'])}" if i.get("needs_owner_check") and i.get("check_reason") else "")
         + "</div></div></li>" for i in items)
     st.markdown(f"<ul class='mp-list'>{rows}</ul>", unsafe_allow_html=True)
-    st.caption(t("Each post was added to the list above as a card to approve, edit or reject."))
+    st.caption(t("Each post was added to “Content to approve” as a card to approve, edit or reject."))
 
 
 def _keywords(r: dict) -> None:
