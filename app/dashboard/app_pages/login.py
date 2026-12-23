@@ -8,7 +8,7 @@ hero's white corner. Under the hero: the channels MarketPilot works with.
 import streamlit as st
 
 from data import users
-from utils import art, i18n, state, ui
+from utils import art, i18n, session, state, ui
 from utils.i18n import t
 
 users.ensure_demo_user()
@@ -226,7 +226,7 @@ with st.container(key="hero"):
                     if st.form_submit_button(t("Log in"), type="primary", icon=":material/login:", width="stretch"):
                         user = users.log_in(email, password)
                         if user:
-                            st.session_state.user = user
+                            session.start(user)  # logged in + a cookie, so a refresh keeps you in
                             state.flash(t("Welcome, {name}!", name=user["name"]), ":material/waving_hand:")
                             st.rerun()
                         else:
@@ -252,7 +252,7 @@ with st.container(key="hero"):
                             if error:
                                 st.error(t(error))
                             else:
-                                st.session_state.user = user
+                                session.start(user)
                                 state.flash(t("Account created. Welcome, {name}!", name=user["name"]), ":material/celebration:")
                                 st.rerun()
 

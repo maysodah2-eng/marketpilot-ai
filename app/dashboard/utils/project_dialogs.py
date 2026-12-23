@@ -34,7 +34,7 @@ def strategy_chips(profile: dict) -> str:
         extra = f" · <bdi>{float(budget):,.0f} {ui.esc(profile.get('currency', ''))}</bdi>/{ui.esc(t('month'))}" if budget else ""
         chips += f"<span class='mp-chip amber'>{ui.icon('ads_click', 15)}&nbsp;{ui.esc(t('Paid ads'))}{extra}</span>"
     else:
-        chips += f"<span class='mp-chip teal'>{ui.icon('eco', 15)}&nbsp;{ui.esc(t('Organic only'))}</span>"
+        chips += f"<span class='mp-chip teal'>{ui.icon('verified', 15)}&nbsp;{ui.esc(t('Organic only'))}</span>"
     return chips
 
 

@@ -86,3 +86,9 @@ def log_in(email: str, password: str) -> dict | None:
     if hmac.compare_digest(_hash(password, bytes.fromhex(user["salt"])), user["hash"]):
         return _public(user)
     return None
+
+
+def get(email: str) -> dict | None:
+    """The account's name + email (no password data), or None. Used to stay logged in after a refresh."""
+    user = _load().get(str(email).strip().lower())
+    return _public(user) if user else None
