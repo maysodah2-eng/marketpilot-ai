@@ -17,6 +17,7 @@ Functions return None when the data is not connected, and [] when it is connecte
 from __future__ import annotations
 
 import json
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -34,6 +35,7 @@ AVAILABILITY = {"made_to_order": "Made to order", "in_stock": "In stock", "disco
 _PG_COMPANY = {"faq_documents": "metadata->>'company_id' = %s"}
 _REST_COMPANY = {"faq_documents": "metadata->>company_id"}
 _CACHE: dict[tuple, tuple[float, list | None]] = {}
+_REFRESHING: set = set()  # cache keys being read again in the background
 
 
 def source() -> str:
@@ -85,12 +87,25 @@ def _read(table: str, company_id: str | None, columns: str = "*", order: str = "
     if not src or not team_db.is_uuid(company_id):
         return None
     key = (src, table, company_id, columns, days)
-    if key in _CACHE and time.time() - _CACHE[key][0] < 30:
+    args = (src, table, str(company_id), columns, order, limit, days, key)
+    if key in _CACHE:
+        # older than 30 s: show the saved rows now and read them again in the background (no wait on a page change)
+        if time.time() - _CACHE[key][0] >= 30 and key not in _REFRESHING:
+            _REFRESHING.add(key)
+            threading.Thread(target=_fetch, args=args, kwargs={"background": True}, daemon=True).start()
         return _CACHE[key][1]
-    since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat() if days else None
-    rows = (_postgres if src == "postgres" else _rest)(table, str(company_id), columns, order, limit, since)
-    _CACHE[key] = (time.time(), rows)
-    return rows
+    return _fetch(*args)
+
+
+def _fetch(src, table, company_id, columns, order, limit, days, key, background: bool = False) -> list[dict] | None:
+    try:
+        since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat() if days else None
+        rows = (_postgres if src == "postgres" else _rest)(table, company_id, columns, order, limit, since)
+        _CACHE[key] = (time.time(), rows)
+        return rows
+    finally:
+        if background:
+            _REFRESHING.discard(key)
 
 
 def price_rules(company_id: str | None) -> list[dict] | None:

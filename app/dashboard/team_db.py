@@ -20,6 +20,7 @@ Every function returns None (or False) when the database is not reachable, so th
 from __future__ import annotations
 
 import json
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -34,6 +35,7 @@ except ImportError:  # pip install "psycopg[binary]"
 
 ROLE5_SQL = "database/dashboard/001_role5_tables.sql"
 _STATUS: dict = {"at": 0.0, "value": None}
+_CHECKING = threading.Lock()  # one background check at a time
 
 
 # ---------------------------------------------------------------------------
@@ -55,9 +57,27 @@ def _connect():
 
 
 def status(refresh: bool = False) -> dict:
-    """{"ok": bool, "reason": short English text (translated in the app), "tables": {...}}. Cached 15 s."""
-    if not refresh and _STATUS["value"] and time.time() - _STATUS["at"] < 15:
+    """{"ok": bool, "reason": short English text (translated in the app), "tables": {...}}. Cached 15 s.
+
+    When the saved answer is older than 15 s it is still returned at once, and the database is checked again
+    in the background. With the database off a check waits for its time-out (about 4 s), so a check here
+    would hold up every page change. Only the very first check and status(refresh=True) wait for the answer.
+    """
+    if not refresh and _STATUS["value"]:
+        if time.time() - _STATUS["at"] >= 15 and _CHECKING.acquire(blocking=False):
+            threading.Thread(target=_check_in_background, daemon=True, name="team_db-status").start()
         return _STATUS["value"]
+    return _check()
+
+
+def _check_in_background() -> None:
+    try:
+        _check()
+    finally:
+        _CHECKING.release()
+
+
+def _check() -> dict:
     if psycopg is None:
         value = {"ok": False, "reason": "Python driver missing (pip install \"psycopg[binary]\")", "tables": {}}
     elif not _dsn():
@@ -93,7 +113,10 @@ def _rows(sql: str, params: tuple = ()) -> list[dict] | None:
     try:
         with _connect() as conn:
             return [_clean(r) for r in conn.execute(sql, params).fetchall()]
-    except Exception:  # noqa: BLE001 — never break a page because of the database
+    except Exception as err:  # noqa: BLE001 — never break a page because of the database
+        if isinstance(err, psycopg.OperationalError):  # the database just went away: say so now, not after 15 s
+            _STATUS.update(at=time.time(), value={"ok": False, "reason": "Cannot reach the database (is Docker running?)",
+                                                  "tables": {}, "error": type(err).__name__})
         return None
 
 

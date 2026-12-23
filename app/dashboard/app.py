@@ -11,13 +11,15 @@ import streamlit as st
 import instagram
 import settings
 from data import data_loader
-from utils import i18n, project_dialogs, state, ui, usability
+from utils import help_bot, i18n, perf, project_dialogs, session, state, ui, usability
 from utils.i18n import t
 
 # Paths are relative to this file, so the app runs from any folder (e.g. app/dashboard/ in the team repo)
 ASSETS = Path(__file__).resolve().parent / "assets"
 
 st.set_page_config(page_title="MarketPilot AI", page_icon=str(ASSETS / "icon.svg"), layout="wide")
+perf.install()  # timing logs, only with MARKETPILOT_TIMING=1 (utils/perf.py)
+perf.begin()
 i18n.lang()          # read the saved language (عربي / English) once
 ui.inject_css()      # styles (+ right-to-left rules when Arabic)
 
@@ -32,11 +34,14 @@ if not TESTING:
     _daily_followers()
 
 # ---------------- Not logged in -> only the login / sign-up screen ----------------
+session.restore()  # after a browser refresh: log in again from the cookie (utils/session.py)
 if "user" not in st.session_state:
     st.markdown("<style>[data-testid='stSidebar'], [data-testid='stSidebarCollapsedControl'], "
                 "[data-testid='stExpandSidebarButton'] {display:none;}</style>", unsafe_allow_html=True)
     nav = st.navigation([st.Page("app_pages/login.py", title=t("Log in"), icon=":material/login:")], position="hidden")
     state.show_flash()
+    help_bot.remove()  # the floating help button stays on the page between reruns: take it off after log-out
+    session.sync_cookie()  # deletes the cookie after log-out
     nav.run()
     st.stop()
 
@@ -84,8 +89,14 @@ with st.container(key="topbar"):
     with user_col.popover(user["name"].split()[0], icon=":material/account_circle:", width="stretch"):
         st.markdown(f"**{ui.esc(user['name'])}**  \n{ui.esc(user['email'])}")
         if st.button(t("Log out"), icon=":material/logout:", width="stretch", key="logout"):
-            del st.session_state["user"]
+            session.end()  # clears session_state, the saved token and the cookie
             st.rerun()
 
 state.show_flash()
-nav.run()
+session.sync_cookie()  # writes the cookie right after log-in
+help_bot.render()  # floating help button (local answers only; hidden in the usability test, off with MARKETPILOT_HELP_BOT=0)
+try:
+    with perf.step("page"):
+        nav.run()
+finally:
+    perf.end("/" + nav.url_path)

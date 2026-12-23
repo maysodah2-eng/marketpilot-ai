@@ -552,7 +552,7 @@ AR: dict[str, str] = {
     "Goal not set": "لم يُحدَّد الهدف",
     "month": "شهر",
     "Paid ads": "إعلانات ممولة",
-    "Organic only": "محتوى عضوي فقط",
+    "Organic only": "نشر مجاني بدون إعلانات",
     "Main marketing goal": "الهدف التسويقي الأساسي",
     "The agents shape the weekly plan and the captions around this goal.": "يبني الوكلاء الخطة الأسبوعية والكابشنات حول هذا الهدف.",
     "Will the plan use paid ads?": "هل تعتمد الخطة على إعلانات ممولة؟",
