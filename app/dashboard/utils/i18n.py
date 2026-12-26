@@ -968,4 +968,5 @@ AR: dict[str, str] = {
     "The AI key is not set (ANTHROPIC_API_KEY in .env), so a caption cannot be written.": "مفتاح الـ AI مش موجود (ANTHROPIC_API_KEY بملف .env)، فما بنقدر نكتب كابشن.",
     "Could not reach the AI service. Check the internet connection.": "ما قدرنا نوصل لخدمة الـ AI. تأكد من الإنترنت.",
     "The AI service did not write a caption. Try again, or write it yourself.": "خدمة الـ AI ما كتبت كابشن. جرّب مرة تانية أو اكتبه بنفسك.",
+    "Publish it as a picture post instead": "انشرها كبوست صورة بدالها",
 }

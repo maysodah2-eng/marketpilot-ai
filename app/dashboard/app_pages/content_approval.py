@@ -49,6 +49,10 @@ def publish_box(item: dict) -> None:
         return
     if item.get("type") != "Post":
         st.caption(f":material/info: {t('Automatic publishing is for picture posts only. Publish this one from the Instagram app.')}")
+        if st.button(t("Publish it as a picture post instead"), key=f"topost_{iid}", icon=":material/image:", type="tertiary"):
+            item.update(type="Post", type_before=item.get("type"))
+            state.save()
+            st.rerun()
         return
     profile = project["profile"]
     reason = instagram_publish.ready(profile.get("company_id"))
