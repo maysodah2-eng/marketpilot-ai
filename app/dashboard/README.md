@@ -100,6 +100,36 @@ The token lasts 60 days and is renewed every week while the app runs. The daily 
 Numbers are kept in `data/projects/_instagram.json` (in `.gitignore`). The token is used for one company only:
 the pilot, or the one in `INSTAGRAM_COMPANY_ID`.
 
+## Publishing on Instagram (`instagram_publish.py`)
+
+The agents suggest posts; **the owner decides, the system prepares and publishes**. On an approved Instagram **Post** card:
+
+1. The owner adds a real photo of the product.
+2. The system **improves the picture** (gentle light, contrast, color and sharpness; tall photos cut to 4:5). The product is
+   never changed, so customers see what they will really get. Original and result are shown side by side; it can be turned off.
+3. **Write a caption that fits the picture**: Claude looks at the photo and the approved suggestion and writes a caption in
+   Jordanian Arabic (2–4 lines, a call to action, 6–10 specific local hashtags). It never adds prices, discounts, delivery
+   or warranty that were not in the approved suggestion; if any appear, the page warns the owner. The owner can edit it.
+4. The owner ticks the confirmation and presses **Publish now**.
+
+Under the hood: the JPEG goes to the public Supabase bucket `post-images`, then Instagram's official API:
+`POST /<ig-id>/media` → wait until `status_code = FINISHED` → `POST /<ig-id>/media_publish`. The card then shows
+"Published on Instagram" with a link; the post id, link, caption and time are saved on the item.
+Reels, stories and carousels are not published automatically (the card says so).
+
+One-time setup:
+1. **Token with publishing permission.** Same app as "Followers from Instagram", but the token must include
+   `instagram_business_content_publish` (Instagram → API setup with Instagram login → Permissions → Add, then
+   **Generate token** again). Paste it after `INSTAGRAM_TOKEN=` in `.env`. Try on a test account first.
+2. **Picture storage.** Supabase → Storage → New bucket `post-images` → **Public**. `SUPABASE_URL` and
+   `SUPABASE_SERVICE_ROLE_KEY` in `.env`.
+3. `ANTHROPIC_API_KEY` in `.env` for the caption (optional `CAPTION_MODEL`, default: `ANTHROPIC_MODEL`).
+4. Optional: `INSTAGRAM_MAX_POSTS_PER_DAY=2` (the pilot's own daily limit; Meta allows 100 a day).
+
+Safety: only Approved/Edited Post cards show it; nothing is published without the owner's confirmation; a published post
+can no longer be rejected or undone; publishing is off in the usability test (`MARKETPILOT_TEST=1`); the token and keys
+are never shown or logged.
+
 ## Usability test with 5 people (SUS)
 
 ```powershell

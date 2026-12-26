@@ -6,6 +6,8 @@ import pandas as pd
 import streamlit as st
 
 import agents_bridge
+import instagram
+import instagram_publish
 import team_db
 from data import data_loader
 from data.mock_data import CONTENT_STATUSES, CONTENT_TYPES, DEFAULT_AGENTS, now_iso
@@ -34,6 +36,78 @@ def decide(item: dict, status: str, text: str | None = None) -> None:
     state.save(t({"Approved": "Approved ✓", "Edited": "Edited & approved ✓", "Rejected": "Rejected",
                   "Pending": "Moved back to pending"}[status]),
                ":material/check_circle:" if status in ("Approved", "Edited") else ":material/info:")
+
+
+def publish_box(item: dict) -> None:
+    """After the owner approves an Instagram post: add a picture, the system improves it and writes a caption,
+    the owner checks (and can edit) both, confirms, and the system publishes."""
+    iid = item["id"]
+    if item.get("ig_media_id"):
+        link = item.get("ig_permalink")
+        st.success(t("Published on Instagram") + (f" · [{t('Open the post')}]({link})" if link else ""),
+                   icon=":material/check_circle:")
+        return
+    if item.get("type") != "Post":
+        st.caption(f":material/info: {t('Automatic publishing is for picture posts only. Publish this one from the Instagram app.')}")
+        if st.button(t("Publish it as a picture post instead"), key=f"topost_{iid}", icon=":material/image:", type="tertiary"):
+            item.update(type="Post", type_before=item.get("type"))
+            state.save()
+            st.rerun()
+        return
+    profile = project["profile"]
+    reason = instagram_publish.ready(profile.get("company_id"))
+    if reason:
+        st.caption(f":material/info: {t(reason)}")
+        return
+    with st.expander(t("Publish on Instagram"), icon=":material/send:"):
+        if item.get("publish_error"):
+            st.error(t("Last try did not work: {e}", e=t(item["publish_error"])), icon=":material/error:")
+        picture = st.file_uploader(t("Post picture (JPEG or PNG)"), type=["jpg", "jpeg", "png"], key=f"img_{iid}")
+        if not picture:
+            st.caption(t("Add a real photo of the product. The system improves it and writes a caption that fits it."))
+            return
+        improve = st.toggle(t("Improve the picture automatically (light, contrast, sharpness)"), value=True, key=f"improve_{iid}")
+        try:
+            ready_jpeg = instagram_publish.prepare(picture.getvalue(), improve)
+        except instagram_publish.PublishError as err:
+            st.error(t(str(err)), icon=":material/error:")
+            return
+        c1, c2, _ = st.columns([1, 1, 1])
+        c1.image(picture, caption=t("Original"), width="stretch")
+        c2.image(ready_jpeg, caption=t("What will be published"), width="stretch")
+
+        cap_key = f"caption_{iid}"
+        if cap_key not in st.session_state:
+            st.session_state[cap_key] = item.get("caption") or item["text"]
+        if st.button(t("Write a caption that fits the picture"), key=f"write_{iid}", icon=":material/auto_awesome:"):
+            with st.spinner(t("Writing the caption…")):
+                try:
+                    st.session_state[cap_key] = instagram_publish.write_caption(ready_jpeg, item["text"], profile)
+                except instagram_publish.PublishError as err:
+                    st.error(t(str(err)), icon=":material/error:")
+        caption = st.text_area(t("Caption (you can edit it)"), key=cap_key, height=170)
+        if problem := instagram_publish.check_caption(caption):
+            st.warning(t(problem), icon=":material/warning:")
+        for word in instagram_publish.caption_warnings(caption, item["text"]):
+            st.warning(t("Check this: \"{w}\" was not in the approved suggestion.", w=word), icon=":material/priority_high:")
+        sure = st.checkbox(t("I checked the text and the picture. Publish it on the store's Instagram now."),
+                           key=f"sure_{iid}")
+        if st.button(t("Publish now"), key=f"publish_{iid}", type="primary", icon=":material/send:",
+                     disabled=not sure or bool(problem)):
+            cid_ = profile.get("company_id")
+            with st.spinner(t("Publishing on Instagram… (up to a minute)")):
+                try:
+                    url = instagram_publish.upload_image(ready_jpeg, cid_)
+                    item.update(image_url=url, caption=caption)
+                    done = instagram_publish.publish(cid_, url, caption)
+                except (instagram_publish.PublishError, instagram.InstagramError) as err:
+                    item["publish_error"] = str(err)
+                    state.save()
+                else:
+                    item.update(ig_media_id=done["media_id"], ig_permalink=done["permalink"],
+                                published_at=now_iso(), publish_error="")
+                    state.save(t("Published on Instagram ✓"))
+            st.rerun()
 
 
 # ---------------- Owner inbox: customer cases the Main Agent handed to you (mp.escalations) ----------------
@@ -144,12 +218,17 @@ for item in shown:
             if row.button(t("Edit"), key=f"editbtn_{iid}", icon=":material/edit:"):
                 st.session_state[f"edit_{iid}"] = True
                 st.rerun()
-            if row.button(t("Reject"), key=f"reject_{iid}", icon=":material/close:", disabled=item["status"] == "Rejected"):
+            published = bool(item.get("ig_media_id"))
+            if row.button(t("Reject"), key=f"reject_{iid}", icon=":material/close:",
+                          disabled=item["status"] == "Rejected" or published):
                 decide(item, "Rejected")
                 st.rerun()
-            if item["status"] != "Pending" and row.button(t("Undo"), key=f"undo_{iid}", icon=":material/undo:", type="tertiary"):
+            if item["status"] != "Pending" and not published and row.button(t("Undo"), key=f"undo_{iid}",
+                                                                          icon=":material/undo:", type="tertiary"):
                 decide(item, "Pending")
                 st.rerun()
+            if item.get("channel") == "Instagram" and item["status"] in ("Approved", "Edited"):
+                publish_box(item)
 
 # ---------------- Advanced: table view + manual add (folded away) ----------------
 st.write("")
