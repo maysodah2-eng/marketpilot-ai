@@ -4,6 +4,9 @@ The owner approves a suggestion on the Content approval page, adds a picture and
 Nothing is published without those two steps, and only posts with the status Approved or Edited can be published.
 
   ready()         why publishing is not possible yet ("" when it is)
+  prepare()       JPEG in Instagram's shape (4:5 for tall photos), with a light automatic touch-up if asked
+  write_caption() Claude looks at the picture + the agent's suggestion and writes a caption (the owner can edit it)
+  caption_warnings()  prices, discounts or promises that were not in the approved suggestion: the owner must check
   upload_image()  puts the picture in Supabase Storage (public bucket "post-images"), so Instagram can fetch it
   publish()       container -> wait until FINISHED -> media_publish. Returns the post id and link.
 
@@ -17,6 +20,7 @@ The token and the key are never shown, logged or put in an error message."""
 from __future__ import annotations
 
 import io
+import re
 import time
 import uuid
 from datetime import datetime
@@ -72,34 +76,100 @@ def check_caption(text: str) -> str:
     return ""
 
 
-def to_jpeg(data: bytes) -> bytes:
-    """Instagram takes JPEG only, with a shape between 4:5 (tall) and 1.91:1 (wide). Crops the middle if needed."""
-    from PIL import Image, ImageOps  # noqa: PLC0415 — Pillow comes with Streamlit
+def prepare(data: bytes, improve: bool = True) -> bytes:
+    """Instagram takes JPEG only, with a shape between 4:5 (tall) and 1.91:1 (wide). Tall photos are cut to 4:5, the
+    shape that fills the most of the feed. `improve`: light, honest touch-up only (contrast, light, color, sharpness).
+    The product itself is never changed, so customers see what they will really get."""
+    from PIL import Image, ImageEnhance, ImageOps, ImageStat  # noqa: PLC0415 — Pillow comes with Streamlit
 
     try:
         img = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
     except Exception:  # noqa: BLE001
         raise PublishError("This file is not a picture that can be opened. Use a JPEG or PNG.") from None
     w, h = img.size
-    if w / h < 4 / 5:                       # too tall
-        nh = int(w * 5 / 4)
+    if w / h < 1:                           # tall or slightly tall: 4:5
+        nh = min(h, int(w * 5 / 4))
         img = img.crop((0, (h - nh) // 2, w, (h - nh) // 2 + nh))
     elif w / h > 1.91:                      # too wide
         nw = int(h * 1.91)
         img = img.crop(((w - nw) // 2, 0, (w - nw) // 2 + nw, h))
     if img.width > 1440:
         img = img.resize((1440, round(img.height * 1440 / img.width)), Image.LANCZOS)
+    if improve:
+        img = Image.blend(img, ImageOps.autocontrast(img, cutoff=1), 0.4)  # gentle: never crushes dark areas to black
+        light = ImageStat.Stat(img.convert("L")).mean[0]
+        if light < 115:                     # dark showroom photo: up to +25 % light
+            img = ImageEnhance.Brightness(img).enhance(min(1.25, 125 / max(light, 1)))
+        img = ImageEnhance.Color(img).enhance(1.08)
+        img = ImageEnhance.Sharpness(img).enhance(1.3)
     out = io.BytesIO()
     img.save(out, "JPEG", quality=90)
     return out.getvalue()
 
 
-def upload_image(data: bytes, cid: str) -> str:
-    """Saves the picture (as JPEG) in the public bucket and returns its public address."""
+to_jpeg = prepare  # older name
+
+
+_CAPTION_SYSTEM = """You write Instagram captions for {store}, a {kind} in {city}, {country}.
+Write in natural Jordanian Arabic, warm and simple, like a real local shop. Look at the photo and describe only what is
+really visible in it (pieces, colors, materials, style). Use the suggested text below as the idea, but fit it to the photo.
+
+Rules:
+- 2 to 4 short lines, then one clear call to action (visit the showroom in {city}, or message us on WhatsApp/DM).
+- Then 6 to 10 hashtags on the last line: specific and local (for example the product type, the room, the city),
+  never generic ones like #fyp #explore #love.
+- Prices, discounts, offers, delivery, warranty or dates: ONLY if they are written in the suggested text. Never invent them.
+- No claims you cannot see or know (no "best in Jordan", no material that is not clear in the photo).
+- At most 2 emojis.
+Return only the caption text, nothing else."""
+
+
+def write_caption(picture_jpeg: bytes, suggestion: str, profile: dict) -> str:
+    """Claude looks at the picture and the agent's approved suggestion and writes a caption. Raises PublishError."""
+    import base64  # noqa: PLC0415
+
+    import agents_bridge  # noqa: PLC0415 — same key/model handling as the rest of the dashboard
+    agents_bridge._prepare_team_env()  # noqa: SLF001
+    key = agents_bridge.os.environ.get("ANTHROPIC_API_KEY", "")
+    if not key:
+        raise PublishError("The AI key is not set (ANTHROPIC_API_KEY in .env), so a caption cannot be written.")
+    model = settings.env("CAPTION_MODEL") or agents_bridge.os.environ.get("ANTHROPIC_MODEL") or "claude-haiku-5-5"
+    system = _CAPTION_SYSTEM.format(store=profile.get("name") or "the store", kind=profile.get("business_type") or "shop",
+                                    city=profile.get("city") or "Amman", country=profile.get("country") or "Jordan")
+    body = {"model": model, "max_tokens": 700, "thinking": {"type": "disabled"}, "system": system,
+            "messages": [{"role": "user", "content": [
+                {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                             "data": base64.b64encode(picture_jpeg).decode()}},
+                {"type": "text", "text": f"Suggested text (approved by the owner):\n{suggestion}"}]}]}
+    try:
+        r = requests.post("https://api.anthropic.com/v1/messages", json=body, timeout=90,
+                          headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
+    except requests.RequestException:
+        raise PublishError("Could not reach the AI service. Check the internet connection.") from None
+    if r.status_code != 200:
+        raise PublishError("The AI service did not write a caption. Try again, or write it yourself.")
+    text = "\n".join(b.get("text", "") for b in r.json().get("content", []) if b.get("type") == "text").strip()
+    if not text:
+        raise PublishError("The AI service did not write a caption. Try again, or write it yourself.")
+    return text
+
+
+_RISKY = re.compile(r"(\d[\d,.]*\s*(دينار|د\.?أ|JOD|JD|%|٪))|خصم|عرض|تخفيض|مجان|توصيل|كفالة|ضمان|discount|free|offer", re.I)
+
+
+def caption_warnings(caption: str, suggestion: str) -> list[str]:
+    """Prices, discounts or promises in the caption that are not in the owner-approved suggestion."""
+    found = {m.group(0).strip() for m in _RISKY.finditer(caption)}
+    new = sorted(f for f in found if f not in suggestion)
+    return new
+
+
+def upload_image(jpeg: bytes, cid: str) -> str:
+    """Saves the picture (already JPEG, from prepare()) in the public bucket and returns its public address."""
     url, key = _storage()
     path = f"{cid}/{datetime.now():%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:8]}.jpg"
     try:
-        r = requests.post(f"{url}/storage/v1/object/{BUCKET}/{path}", data=to_jpeg(data), timeout=60,
+        r = requests.post(f"{url}/storage/v1/object/{BUCKET}/{path}", data=jpeg, timeout=60,
                           headers={"Authorization": f"Bearer {key}", "apikey": key,
                                    "Content-Type": "image/jpeg", "x-upsert": "false"})
     except requests.RequestException:
