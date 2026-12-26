@@ -36,14 +36,17 @@ Example: the owner writes "جهزلي بوستات الأسبوع" in the dashbo
 
 | Measure | Result |
 |---|---|
-| Router: correct route (development set, 29 messages) | 93.1% |
-| Router: messages that must reach the owner (development set) | 100% caught |
+| Router: correct route (all 150 labelled messages, final run) | **94.7%** (142/150) |
+| Router: exact message type, 19 labels (final run) | 84.7% (127/150) |
+| Router: messages that must reach the owner, caught (recall) | 85.7% (18 of 21) |
+| Router: owner alerts that were right (precision) | 81.8% (18 of 22) |
+| Router: average classification time | 1.2 s |
 | Customer Service: price safety / contract format (automatic, 40 cases) | 100% / 100% |
 | Customer Service: human review (1 to 5) | accuracy 3.6, relevance 4.4, completeness 3.7 |
 | Customer Service: hallucination cases (human review) | 11 of 40, logged in the error log |
 | Marketing: weekly plan | 5 posts, every caption checked by the guard |
 
-The final router run on the 121-message test set is still to do. Full details are in the progress report and `docs/limitations.md`.
+The final router run used all 150 labelled messages once, with no prompt change (claude-haiku-5-5, 26 Dec). About 29 of them were used while developing the prompt, so the router figures may be slightly optimistic. Most wrong message types stay inside customer service, so the customer still reaches the right agent. Full details: `docs/limitations.md`.
 
 ## Run it locally
 
@@ -83,7 +86,7 @@ marketpilot-ai/
 - Some long dashboard tasks call the Marketing and SEO server directly instead of through the Main Agent.
 - Marketing replies can be long and partly in English; a caption on a specific topic is not supported yet.
 
-Next steps: host the system, connect WhatsApp, run the final router evaluation, and add email approval for the owner.
+Next steps: host the system, connect WhatsApp, and connect the store's real Instagram account for publishing.
 
 ## Team rules
 

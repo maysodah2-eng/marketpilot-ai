@@ -94,7 +94,7 @@ with st.container(key="topbar"):
 
 state.show_flash()
 session.sync_cookie()  # writes the cookie right after log-in
-help_bot.render()  # floating help button (local answers only; hidden in the usability test, off with MARKETPILOT_HELP_BOT=0)
+help_bot.render(nav.url_path)  # floating help button (quick help + AI answers; hidden in the usability test, off with MARKETPILOT_HELP_BOT=0)
 try:
     with perf.step("page"):
         nav.run()
