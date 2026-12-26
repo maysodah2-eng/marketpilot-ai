@@ -38,6 +38,9 @@ MAX_HASHTAGS = 30
 WAIT_TRIES, WAIT_SECONDS = 12, 3   # up to ~36 s for Instagram to fetch the picture
 
 
+NOT_SET_UP = "Automatic publishing is not set up yet."
+
+
 class PublishError(Exception):
     """A message that is safe to show (it never holds the token or the key)."""
 
@@ -55,13 +58,14 @@ def _storage() -> tuple[str, str]:
 
 def ready(cid: str | None) -> str:
     """Why the Publish button cannot work yet, in plain English ("" = ready)."""
+    # Owner-facing: no setting names here (the setup steps are in README.md, "Publishing on Instagram").
     if settings.test_mode():
-        return "Publishing is off in the usability test."
+        return NOT_SET_UP
     if not instagram.connected(cid):
-        return "Instagram is not connected for this store yet (INSTAGRAM_TOKEN in .env)."
+        return NOT_SET_UP
     url, key = _storage()
     if not (url and key):
-        return "Picture storage is not connected yet (SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in .env)."
+        return NOT_SET_UP
     return ""
 
 
@@ -132,11 +136,11 @@ def write_caption(picture_jpeg: bytes, suggestion: str, profile: dict) -> str:
     agents_bridge._prepare_team_env()  # noqa: SLF001
     key = agents_bridge.os.environ.get("ANTHROPIC_API_KEY", "")
     if not key:
-        raise PublishError("The AI key is not set (ANTHROPIC_API_KEY in .env), so a caption cannot be written.")
+        raise PublishError("Writing captions is not set up yet. You can write the caption yourself.")
     model = settings.env("CAPTION_MODEL") or agents_bridge.os.environ.get("ANTHROPIC_MODEL") or "claude-haiku-5-5"
     system = _CAPTION_SYSTEM.format(store=profile.get("name") or "the store", kind=profile.get("business_type") or "shop",
                                     city=profile.get("city") or "Amman", country=profile.get("country") or "Jordan")
-    body = {"model": model, "max_tokens": 700, "thinking": {"type": "disabled"}, "system": system,
+    body = {"model": model, "max_tokens": 2000, "thinking": {"type": "between_tools"}, "system": system,
             "messages": [{"role": "user", "content": [
                 {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
                                              "data": base64.b64encode(picture_jpeg).decode()}},
@@ -175,7 +179,7 @@ def upload_image(jpeg: bytes, cid: str) -> str:
     except requests.RequestException:
         raise PublishError("Could not reach the picture storage. Check the internet connection.") from None
     if r.status_code == 404 or "not found" in r.text.lower():
-        raise PublishError(f'The storage bucket "{BUCKET}" is missing. Create it in Supabase (Storage) and make it Public.')
+        raise PublishError("The picture storage is not ready yet. Ask the team to finish the publishing setup.")
     if r.status_code not in (200, 201):
         raise PublishError("The picture storage did not accept the picture.")
     return f"{url}/storage/v1/object/public/{BUCKET}/{path}"
@@ -195,10 +199,9 @@ def _post(path: str, **params) -> dict:
     error = data.get("error") if isinstance(data, dict) else None
     error = error if isinstance(error, dict) else {}
     if error.get("code") == 190:
-        raise PublishError("The Instagram token is wrong or expired. Create a new one.")
+        raise PublishError("The connection to Instagram has expired. Ask the team to renew it.")
     if error.get("code") in (10, 200) or error.get("type") == "OAuthException" and "permission" in str(error.get("message", "")).lower():
-        raise PublishError("The token cannot publish. Create a new token with the permission "
-                           "instagram_business_content_publish and put it in .env.")
+        raise PublishError("Instagram has not given permission to publish yet. Ask the team to renew the connection.")
     if error.get("code") in (4, 9, 17, 32, 613):
         raise PublishError("Instagram's limit for now was reached. Try again later.")
     detail = str(error.get("error_user_msg") or error.get("message") or "")[:200]

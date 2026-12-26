@@ -7,6 +7,7 @@ import streamlit as st
 
 import agents_bridge
 import instagram
+import settings
 import instagram_publish
 import team_db
 from data import data_loader
@@ -41,6 +42,8 @@ def decide(item: dict, status: str, text: str | None = None) -> None:
 def publish_box(item: dict) -> None:
     """After the owner approves an Instagram post: add a picture, the system improves it and writes a caption,
     the owner checks (and can edit) both, confirms, and the system publishes."""
+    if settings.test_mode():  # usability test (port 8503): no publishing section at all
+        return
     iid = item["id"]
     if item.get("ig_media_id"):
         link = item.get("ig_permalink")
