@@ -100,6 +100,27 @@ The token lasts 60 days and is renewed every week while the app runs. The daily 
 Numbers are kept in `data/projects/_instagram.json` (in `.gitignore`). The token is used for one company only:
 the pilot, or the one in `INSTAGRAM_COMPANY_ID`.
 
+## Publishing on Instagram (`instagram_publish.py`)
+
+The agents suggest posts; **the owner decides, the system publishes**. Nothing goes out without two steps by the owner:
+**Approve** (or Edit & approve) the post, then add a picture, tick the confirmation and press **Publish now**.
+
+How it works: the picture is saved as JPEG (cropped to Instagram's 4:5–1.91:1 shape if needed) in the public Supabase
+bucket `post-images`, then Instagram's official API publishes it in three calls:
+`POST /<ig-id>/media` (picture + caption) → wait until `status_code = FINISHED` → `POST /<ig-id>/media_publish`.
+The post id and link are saved on the card, and the card shows "Published on Instagram" with a link.
+
+One-time setup:
+1. **Token with publishing permission.** Same app as "Followers from Instagram", but the token must include
+   `instagram_business_content_publish` (Instagram → API setup with Instagram login → Permissions → Add, then
+   **Generate token** again). Paste it after `INSTAGRAM_TOKEN=` in `.env`. Try on a test account first.
+2. **Picture storage.** Supabase → Storage → New bucket `post-images` → **Public**. `SUPABASE_URL` and
+   `SUPABASE_SERVICE_ROLE_KEY` in `.env` (already used by the Customer Service data).
+3. Optional: `INSTAGRAM_MAX_POSTS_PER_DAY=2` (the pilot's own daily limit; Meta allows 100 a day).
+
+Safety: only posts with the status Approved or Edited show the button; a published post can no longer be rejected or
+undone; publishing is off in the usability test (`MARKETPILOT_TEST=1`); the token and key are never shown or logged.
+
 ## Usability test with 5 people (SUS)
 
 ```powershell
