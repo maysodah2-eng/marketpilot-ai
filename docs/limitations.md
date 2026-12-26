@@ -23,7 +23,8 @@ _Status of the Main Agent integration: v0.9 (contract v1.3 accepted)._
 - **`write_captions` can return `status = escalated`** with fewer posts than requested, because posts that need the owner's review are held back from `data.posts` (existing behaviour of Leen's agent).
 - **SEO `data.platforms` is empty** (the contract shape is `platforms:[{name,reason,source}]`, but the agent does not fill it yet).
 - **The dashboard company must use `company_id = 00000000-0000-4000-8000-000000000001`** (LeMoN). Leen's `company_map.json` maps this id to the `lemon` profile.
-- **The final 121-message Router test set has not been run yet.**
+- **Router final run (26 Dec):** all 150 labelled messages, once, no prompt change: route 94.7%, message type 84.7%, escalation recall 85.7% (3 missed: 2 custom-size requests, 1 order question), precision 81.8% (4 false alarms, all predicted `purchase_intent`). About 29 of the 150 were used while developing the prompt, so the figures may be slightly optimistic.
+- **Router `max_tokens` 2000:** with 500, Claude's thinking used the whole budget and every message came back as `other` (seen on demo day). Fixed in PR #17.
 - **Emails (owner notification on escalation) are not built yet.**
 
 ## Pilot-level limitations
