@@ -60,3 +60,5 @@ CREATE TABLE IF NOT EXISTS mp.escalations (
     resolved_at       TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS idx_esc_company_status ON mp.escalations (company_id, status);
+-- Set by n8n/email/email_escalation_alert.json when the owner was emailed about the case (each case once)
+ALTER TABLE mp.escalations ADD COLUMN IF NOT EXISTS emailed_at TIMESTAMPTZ;
