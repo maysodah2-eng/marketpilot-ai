@@ -1,26 +1,27 @@
 """
 Floating help button ("Help Bot"): a small round button you can drag anywhere. It opens a short help panel.
 
-* Local only: the answers are written below. It never calls the Main Agent, n8n, the agents or the
-  database, and it writes nothing (only the button's position, in the browser's localStorage).
+* Quick help: the answers written below, always there.
+* AI answers (utils/help_ai.py): the owner can type a question. Claude answers from a short guide of the 4 pages,
+  with the team's key (ANTHROPIC_API_KEY). If the AI is missing, slow or failing, the quick-help answer is used.
+* It never calls the Main Agent, n8n, the agents or the database, and it writes nothing to disk. The chat stays
+  in this browser session only; the button's position is kept in the browser's localStorage.
 * Hidden in the usability test (MARKETPILOT_TEST=1, port 8503), so testers are not helped or distracted.
 * Turn it off anywhere with the environment variable MARKETPILOT_HELP_BOT=0.
 
-How it works: Streamlit puts components.html in a small iframe. That iframe only hands the texts to the
-main page and adds the script there once, so the button lives on the page itself (position: fixed) and
-stays put across Streamlit reruns.
+How it works: a Streamlit component (st.components.v2) adds the script to the page once, so the button lives on
+the page itself (position: fixed) and stays put across reruns. A question goes back to Python as a "trigger";
+only the small help fragment reruns (not the page), asks the AI, and sends the chat back to the panel.
 """
 
 from __future__ import annotations
 
-import json
 import os
 
 import streamlit as st
-import streamlit.components.v1 as components
 
 import settings
-from utils import i18n
+from utils import help_ai, i18n
 
 
 def enabled() -> bool:
@@ -39,6 +40,15 @@ TEXTS = {
         "back": "رجوع",
         "go": "افتح الصفحة",
         "drag": "اسحب الزر لأي مكان على الشاشة",
+        "hello_ai": "أهلاً! اسألني أي سؤال عن استخدام الموقع، أو اختار سؤال جاهز.",
+        "ask_ph": "اكتب سؤالك عن الموقع…",
+        "send": "إرسال",
+        "thinking": "لحظة، عم بجهّز الجواب…",
+        "new_chat": "محادثة جديدة",
+        "quick": "الأسئلة الجاهزة",
+        "to_chat": "رجوع للمحادثة",
+        "fallback_note": "المساعد الذكي مش متاح هلّأ، هذا جواب من الدليل السريع.",
+        "error": "ما وصل جواب. جرّب كمان مرة بعد شوي.",
         "topics": [
             {"q": "إعداد المشروع", "page": 0, "a": [
                 "اكتب اسم المحل ونوعه ومدينته وقنواته، واضغط «إنشاء مشروع».",
@@ -86,6 +96,15 @@ TEXTS = {
         "back": "Back",
         "go": "Open this page",
         "drag": "Drag the button anywhere on the screen",
+        "hello_ai": "Hi! Ask me anything about using the website, or pick a quick question.",
+        "ask_ph": "Type your question about the website…",
+        "send": "Send",
+        "thinking": "One moment, getting your answer…",
+        "new_chat": "New chat",
+        "quick": "Quick questions",
+        "to_chat": "Back to the chat",
+        "fallback_note": "The AI helper is not available right now. This answer is from the quick guide.",
+        "error": "No answer arrived. Please try again in a moment.",
         "topics": [
             {"q": "Project setup", "page": 0, "a": [
                 "Enter the shop's name, type, city and channels, then press “Create project”.",
@@ -140,7 +159,7 @@ _JS = r"""
   #mp-helpbot-btn:focus-visible{outline:3px solid #0369A1;outline-offset:3px}
   #mp-helpbot-btn.dragging{cursor:grabbing;transform:scale(1.1);transition:none}
   #mp-helpbot-btn svg{width:26px;height:26px;pointer-events:none}
-  #mp-helpbot-panel{position:fixed;z-index:999991;width:320px;max-width:calc(100vw - 24px);max-height:min(460px,calc(100vh - 24px));
+  #mp-helpbot-panel{position:fixed;z-index:999991;width:340px;max-width:calc(100vw - 24px);max-height:min(540px,calc(100vh - 24px));
     display:none;flex-direction:column;background:#fff;color:#0F2A27;border:1px solid #DCE5E1;border-radius:16px;
     box-shadow:0 18px 40px -16px rgba(15,42,39,.35);font-family:Cairo,"Source Sans Pro",sans-serif;font-size:14px;overflow:hidden}
   #mp-helpbot-panel.open{display:flex}
@@ -160,7 +179,22 @@ _JS = r"""
     font:inherit;font-weight:600;cursor:pointer}
   #mp-helpbot-panel .hb-btn.main{background:#0F5C52;color:#fff}
   #mp-helpbot-panel .hb-btn:focus-visible{outline:3px solid #0369A1;outline-offset:2px}
-  #mp-helpbot-panel .hb-hint{margin:10px 0 0;font-size:12px;color:#5E716D}`;
+  #mp-helpbot-panel .hb-hint{margin:10px 0 0;font-size:12px;color:#5E716D}
+  #mp-helpbot-panel .hb-msgs{display:flex;flex-direction:column;gap:8px;margin:0 0 10px}
+  #mp-helpbot-panel .hb-m{max-width:88%;padding:8px 11px;border-radius:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+  #mp-helpbot-panel .hb-m.user{align-self:flex-end;background:#0F5C52;color:#fff;border-end-end-radius:4px}
+  #mp-helpbot-panel .hb-m.bot{align-self:flex-start;background:#F1F6F3;color:#0F2A27;border:1px solid #DCE5E1;border-end-start-radius:4px}
+  #mp-helpbot-panel .hb-m .hb-btn{margin-top:8px;padding:4px 12px;font-size:13px;white-space:normal}
+  #mp-helpbot-panel .hb-typing{color:#5E716D;font-style:italic}
+  #mp-helpbot-panel .hb-note{margin-top:6px;font-size:12px;color:#5E716D;white-space:normal}
+  #mp-helpbot-panel .hb-link{background:none;border:0;padding:4px 2px;color:#0F5C52;font:inherit;font-size:13px;font-weight:600;
+    text-decoration:underline;cursor:pointer}
+  #mp-helpbot-panel .hb-link:focus-visible{outline:3px solid #0369A1;outline-offset:2px;border-radius:4px}
+  #mp-helpbot-panel .hb-foot{display:flex;gap:6px;padding:10px 12px;border-top:1px solid #DCE5E1;background:#fff;margin:0}
+  #mp-helpbot-panel .hb-in{flex:1;min-width:0;padding:9px 12px;border:1px solid #C9D6D1;border-radius:999px;font:inherit;
+    color:#0F2A27;background:#fff}
+  #mp-helpbot-panel .hb-in:focus{outline:none;border-color:#0F5C52;box-shadow:0 0 0 3px rgba(15,92,82,.18)}
+  #mp-helpbot-panel .hb-in:disabled,#mp-helpbot-panel .hb-btn:disabled{opacity:.55;cursor:default}`;
   const style = document.createElement("style"); style.id = "mp-helpbot-css"; style.textContent = css;
   document.head.appendChild(style);
 
@@ -172,6 +206,7 @@ _JS = r"""
   document.body.append(btn, panel);
 
   let cfg = null, topic = null, pos = null, moved_by_user = false;
+  let askFn = null, pending = null, showTopics = false, failed = false, guard = 0;  // pending = {id, q} while waiting
 
   const bounds = () => ({ maxX: window.innerWidth - SIZE - GAP, maxY: window.innerHeight - SIZE - GAP });
   const corner = () => { const b = bounds(); return { x: Math.max(GAP, b.maxX), y: Math.max(GAP, b.maxY) }; };
@@ -204,26 +239,59 @@ _JS = r"""
   }
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const canGo = (p) => Number.isInteger(p) && !!navLinks()[p];
+  const goBtn = (p, cls) => canGo(p) ? `<button type="button" class="${cls}" data-go="${p}">${esc(cfg.go)}</button>` : "";
+  function msgHtml(m) {
+    if (m.role === "user") return `<div class="hb-m user">${esc(m.text)}</div>`;
+    return `<div class="hb-m bot">${esc(m.text)}${canGo(m.page) ? `<div>${goBtn(m.page, "hb-btn")}</div>` : ""}` +
+      (m.fallback ? `<div class="hb-note">${esc(cfg.fallback_note)}</div>` : "") + `</div>`;
+  }
   function draw() {
     if (!cfg) return;
+    const oldIn = panel.querySelector(".hb-in"), typed = oldIn ? oldIn.value : "", focused = oldIn && document.activeElement === oldIn;
     panel.dir = cfg.rtl ? "rtl" : "ltr"; panel.lang = cfg.lang;
     btn.title = cfg.open_label + " · " + cfg.drag; btn.setAttribute("aria-label", cfg.open_label);
     panel.setAttribute("aria-label", cfg.title);
+    const chat = cfg.ai ? (cfg.chat || []) : [];
+    const chatView = topic === null && cfg.ai && (pending || failed || (chat.length && !showTopics));
     let body;
-    if (topic === null) {
-      body = `<p class="hb-hello">${esc(cfg.hello)}</p>` +
-        cfg.topics.map((t, i) => `<button type="button" class="hb-q" data-i="${i}">${esc(t.q)}</button>`).join("") +
-        `<p class="hb-hint">${esc(cfg.drag)}</p>`;
-    } else {
+    if (topic !== null) {
       const t = cfg.topics[topic];
-      const canGo = t.page !== null && navLinks()[t.page];
       body = `<h4>${esc(t.q)}</h4><ol>${t.a.map((x) => `<li>${esc(x)}</li>`).join("")}</ol><div class="hb-row">` +
-        (canGo ? `<button type="button" class="hb-btn main" data-go="${t.page}">${esc(cfg.go)}</button>` : "") +
-        `<button type="button" class="hb-btn" data-back="1">${esc(cfg.back)}</button></div>`;
+        goBtn(t.page, "hb-btn main") + `<button type="button" class="hb-btn" data-back="1">${esc(cfg.back)}</button></div>`;
+    } else if (chatView) {
+      body = `<div class="hb-msgs" aria-live="polite">${chat.map(msgHtml).join("")}` +
+        (pending ? `<div class="hb-m user">${esc(pending.q)}</div><div class="hb-m bot hb-typing">${esc(cfg.thinking)}</div>` : "") +
+        (failed ? `<div class="hb-m bot">${esc(cfg.error)}</div>` : "") + `</div>` +
+        `<div class="hb-row"><button type="button" class="hb-link" data-quick="1">${esc(cfg.quick)}</button>` +
+        (chat.length && !pending ? `<button type="button" class="hb-link" data-new="1">${esc(cfg.new_chat)}</button>` : "") + `</div>`;
+    } else {
+      body = `<p class="hb-hello">${esc(cfg.ai ? cfg.hello_ai : cfg.hello)}</p>` +
+        cfg.topics.map((t, i) => `<button type="button" class="hb-q" data-i="${i}">${esc(t.q)}</button>`).join("") +
+        (cfg.ai && chat.length ? `<button type="button" class="hb-link" data-chat="1">${esc(cfg.to_chat)}</button>` : "") +
+        `<p class="hb-hint">${esc(cfg.drag)}</p>`;
     }
+    const foot = cfg.ai ? `<form class="hb-foot" autocomplete="off"><input class="hb-in" type="text" maxlength="400" ` +
+      `placeholder="${esc(cfg.ask_ph)}" aria-label="${esc(cfg.ask_ph)}"${pending ? " disabled" : ""}>` +
+      `<button type="submit" class="hb-btn main"${pending ? " disabled" : ""}>${esc(cfg.send)}</button></form>` : "";
     panel.innerHTML = `<div class="hb-head"><span>${esc(cfg.title)}</span>` +
-      `<button type="button" class="hb-x" data-close="1" aria-label="${esc(cfg.close)}">×</button></div><div class="hb-body">${body}</div>`;
+      `<button type="button" class="hb-x" data-close="1" aria-label="${esc(cfg.close)}">×</button></div>` +
+      `<div class="hb-body">${body}</div>${foot}`;
+    const inp = panel.querySelector(".hb-in");
+    if (inp) { inp.value = typed; if (focused) inp.focus(); }
+    if (chatView) { const b = panel.querySelector(".hb-body"); b.scrollTop = b.scrollHeight; }
     if (panel.classList.contains("open")) placePanel();
+  }
+  function ask(q) {
+    q = q.trim().slice(0, 400);
+    if (!q || pending || !askFn) return;
+    pending = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), q };
+    failed = false; showTopics = false; topic = null;
+    askFn({ id: pending.id, q });
+    const inp = panel.querySelector(".hb-in"); if (inp) inp.value = "";
+    draw();
+    clearTimeout(guard);
+    guard = setTimeout(() => { if (pending) { pending = null; failed = true; draw(); } }, 40000);  // never stuck
   }
   // the 4 pages of the side menu, in order (clicking one changes page without reloading or logging out)
   const navLinks = () => Array.from(document.querySelectorAll('[data-testid="stSidebarNav"] a, [data-testid="stSidebarNavLink"]'))
@@ -231,7 +299,7 @@ _JS = r"""
 
   function openPanel(open) {
     panel.classList.toggle("open", open); btn.setAttribute("aria-expanded", String(open));
-    if (open) { draw(); placePanel(); const f = panel.querySelector(".hb-q, .hb-btn"); if (f) f.focus(); }
+    if (open) { draw(); placePanel(); const f = panel.querySelector(".hb-in:not(:disabled)") || panel.querySelector(".hb-q, .hb-btn"); if (f) f.focus(); }
   }
   panel.addEventListener("click", (e) => {
     const el = e.target.closest("button"); if (!el) return;
@@ -239,7 +307,11 @@ _JS = r"""
     else if (el.dataset.back) { topic = null; draw(); }
     else if (el.dataset.i !== undefined) { topic = +el.dataset.i; draw(); }
     else if (el.dataset.go !== undefined) { const a = navLinks()[+el.dataset.go]; if (a) { a.click(); openPanel(false); } }
+    else if (el.dataset.quick) { showTopics = true; failed = false; draw(); }
+    else if (el.dataset.chat) { showTopics = false; draw(); }
+    else if (el.dataset.new && askFn && !pending) { askFn({ id: Date.now().toString(36), clear: true }); showTopics = false; failed = false; }
   });
+  panel.addEventListener("submit", (e) => { e.preventDefault(); const inp = panel.querySelector(".hb-in"); if (inp) ask(inp.value); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && panel.classList.contains("open")) { openPanel(false); btn.focus(); } });
 
   // drag (mouse, pen and touch). A short press without moving = open / close.
@@ -274,42 +346,85 @@ _JS = r"""
 
   load();
   window.mpHelpBot = {
-    update(c) { cfg = c; draw(); },
+    update(c) {
+      let answered = false;
+      if (pending && (c.chat || []).some((m) => m.id === pending.id)) { pending = null; clearTimeout(guard); answered = true; }
+      cfg = c; draw();
+      if (answered && panel.classList.contains("open")) { const i = panel.querySelector(".hb-in"); if (i) i.focus(); }  // ready for the next question
+    },
+    setAsk(fn) { askFn = fn; },
     remove() { btn.remove(); panel.remove(); style.remove(); delete window.mpHelpBot; },
   };
 })();
 """
 
-# The iframe's only job: add the script to the main page once, then pass the texts in the current language.
-_LOADER = """<script>
-const P = window.parent, cfg = %s;
-try {
-  if (cfg.remove) { if (P.mpHelpBot) P.mpHelpBot.remove(); }
-  else {
-    if (!P.mpHelpBot) { const s = P.document.createElement("script"); s.textContent = %s; P.document.head.appendChild(s); s.remove(); }
-    P.mpHelpBot.update(cfg);
-  }
-} catch (e) { console.warn("Help bot not shown:", e); }
-</script>"""
+# Runs every time Python sends new data: adds the script once, then passes the texts and the chat.
+_MOUNT = r"""
+const boot = () => { %s };
+export default function (component) {
+  const cfg = component.data || {};
+  if (window.mpHelpBot && !window.mpHelpBot.setAsk) window.mpHelpBot.remove();  // an older copy of the button
+  if (cfg.remove) { if (window.mpHelpBot) window.mpHelpBot.remove(); return; }
+  try {
+    boot();
+    window.mpHelpBot.setAsk((value) => component.setTriggerValue("ask", value));
+    window.mpHelpBot.update(cfg);
+  } catch (e) { console.warn("Help bot not shown:", e); }
+}
+""" % _JS
 
-_HIDE_IFRAME = "<style>.st-key-mp_helpbot_host{position:absolute;width:0;height:0;overflow:hidden;margin:0;padding:0}</style>"
+_COMPONENT = st.components.v2.component("mp_helpbot", js=_MOUNT)
+_HIDE_HOST = "<style>.st-key-mp_helpbot_host{position:absolute;width:0;height:0;overflow:hidden;margin:0;padding:0}</style>"
+CHAT, LAST_ASK, ASKS = "_mp_help_chat", "_mp_help_last_ask", "_mp_help_asks"  # session only, never saved
+_PAGE_NAMES = {"store_setup": "Project setup", "data_input": "Data input", "dashboard": "Dashboard",
+               "content_approval": "Content approval"}
 
 
-def _send(cfg: dict) -> None:
-    with st.container(key="mp_helpbot_host"):
-        st.markdown(_HIDE_IFRAME, unsafe_allow_html=True)
-        components.html(_LOADER % (json.dumps(cfg, ensure_ascii=False), json.dumps(_JS)), height=0)
+def _handle(ask, lang: str, current: str) -> bool:
+    """A question (or "new chat") from the panel. Returns True when the chat changed."""
+    if not isinstance(ask, dict) or not ask.get("id") or ask.get("id") == st.session_state.get(LAST_ASK):
+        return False
+    st.session_state[LAST_ASK] = ask["id"]
+    chat = st.session_state.setdefault(CHAT, [])
+    if ask.get("clear"):
+        chat.clear()
+        return True
+    question = str(ask.get("q", "")).strip()[:help_ai.MAX_QUESTION]
+    if not question:
+        return False
+    asks = st.session_state.get(ASKS, 0)
+    reply = help_ai.answer(question, chat, TEXTS[lang]["topics"], lang, _PAGE_NAMES.get(current, ""), asks)
+    st.session_state[ASKS] = asks + (reply["source"] == "ai")
+    chat.append({"role": "user", "text": question, "id": ask["id"]})
+    chat.append({"role": "bot", "text": reply["text"], "page": reply["page"], "fallback": reply["fallback"],
+                 "id": ask["id"]})
+    del chat[:-20]  # keep it light: the last 10 questions
+    return True
 
 
-def render() -> None:
-    """Show the floating help button (call once per run, after login). Does nothing when it is turned off."""
+@st.fragment
+def _panel(lang: str, current: str) -> None:
+    st.markdown(_HIDE_HOST, unsafe_allow_html=True)
+    cfg = {"lang": lang, "rtl": lang == "ar", **TEXTS[lang], "ai": help_ai.available(),
+           "chat": st.session_state.get(CHAT, [])}
+    result = _COMPONENT(key="mp_helpbot", data=cfg, on_ask_change=lambda: None, height=0)
+    if _handle(getattr(result, "ask", None), lang, current):
+        st.rerun(scope="fragment")  # only the help panel redraws, with the answer
+
+
+def render(current: str = "") -> None:
+    """Show the floating help button (call once per run, after login). current = the page's url path, so the AI
+    knows where the owner is. Does nothing when it is turned off."""
     if not enabled():
         return
     lang = i18n.lang() if i18n.lang() in TEXTS else "en"
-    _send({"lang": lang, "rtl": lang == "ar", **TEXTS[lang]})
+    with st.container(key="mp_helpbot_host"):
+        _panel(lang, current)
 
 
 def remove() -> None:
     """Take the button off the page (the login screen), since it stays on the page between reruns."""
     if enabled():
-        _send({"remove": True})
+        with st.container(key="mp_helpbot_host"):
+            st.markdown(_HIDE_HOST, unsafe_allow_html=True)
+            _COMPONENT(key="mp_helpbot", data={"remove": True}, height=0)

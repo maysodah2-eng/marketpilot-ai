@@ -462,11 +462,17 @@ def _sparkline(values: list[float], color: str = INDIGO, width: int = 220, heigh
 
 def kpi_tile(label: str, value: str, delta: float | None = None, delta_text: str = "",
              spark: list[float] | None = None, higher_is_better: bool = True, help: str = "",
-             icon_name: str = "", tone: str = "indigo") -> str:
+             icon_name: str = "", tone: str = "indigo", before: tuple[str, str, str] | None = None) -> str:
     """Return the HTML of one KPI tile. `delta` is a % change (None = hide).
+    `before` = (label, value, calm word), e.g. ("Previous 30 days", "520K", "Higher than before"): a plain comparison
+    with no % and no red/green arrow (used on the Dashboard instead of `delta`).
     `help` adds a small (i) that explains the number when you hover it."""
     foot = ""
-    if delta is not None:
+    if before is not None:
+        when, old, word = before
+        foot = (f"<div class='mp-kpi-foot'><span>{esc(when)}: <bdi>{esc(old)}</bdi>"
+                + (f" · {esc(word)}" if word else "") + "</span></div>")
+    elif delta is not None:
         good = (delta >= 0) == higher_is_better
         arrow_char = "▲" if delta >= 0 else "▼"
         foot = (f"<div class='mp-kpi-foot'><span class='mp-pill {'up' if good else 'down'}'><bdi>{arrow_char} {abs(delta):.1f}%</bdi></span>"

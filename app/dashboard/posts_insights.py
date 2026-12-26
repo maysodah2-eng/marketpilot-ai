@@ -33,6 +33,11 @@ def _load(company_id: str | None) -> pd.DataFrame | None:
         return None
 
 
+def load(company_id: str | None) -> pd.DataFrame | None:
+    """The company's posts file, one row per post (None if it has no file). Used by the Dashboard's type chart."""
+    return _load(company_id)
+
+
 def _reasons(r, med: dict, short_hurts: bool) -> list[tuple[str, dict]]:
     """What is unusual in this reel's numbers, compared with the page's middle reel."""
     up, out = r.verdict == "strong", []
