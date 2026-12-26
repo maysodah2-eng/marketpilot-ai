@@ -7,6 +7,7 @@ import pandas as pd
 
 import agents_bridge
 import cs_data
+import posts_insights
 import team_db
 from utils import charts, followers, metrics, start_guide, state, ui
 from utils.i18n import t
@@ -26,7 +27,6 @@ chosen = f2.multiselect(t("Channels"), all_channels, format_func=t, placeholder=
 df = metrics.daily(project["performance"], chosen or None)
 current, previous = metrics.split_period(df, days)
 s = metrics.summary(current, previous)
-vs = t("vs previous {n} days", n=days)
 
 if df.empty and project["meta"].get("bridge") == "waiting_db":
     ui.empty_state(t(agents_bridge.WAITING_DB))
@@ -41,27 +41,71 @@ else:
         st.caption(":material/insights: " + t("Numbers from the team's Instagram posts file, {start} → {end}.",
                                               start=df["date"].min().date(), end=df["date"].max().date()))
     # ---------------- 4 key numbers ----------------
+    # Each tile shows the previous period's own number and a calm word, not a % change: one viral post made the
+    # % jump to +800%, and a drop would show a big red number. The owner sees the real numbers and compares.
+    def before(now: float, old: float, shown: str) -> tuple[str, str, str]:
+        if previous.empty:
+            return t("Previous {n} days", n=days), "—", t("nothing to compare yet")
+        word = (t("about the same") if abs(now - old) <= 0.05 * max(abs(old), 1e-9)
+                else t("higher than before") if now > old else t("lower than before"))
+        return t("Previous {n} days", n=days), shown, word
+
+    prev_views, prev_inter = float(previous["views"].sum()), float(previous["interactions"].sum())
+    prev_rate = prev_inter / prev_views * 100 if prev_views else 0.0
     ui.kpi_row([
-        ui.kpi_tile(t("Total views"), ui.fmt_num(s["views"][0]), s["views"][1], vs, icon_name="visibility", tone="indigo",
+        ui.kpi_tile(t("Total views"), ui.fmt_num(s["views"][0]), icon_name="visibility", tone="indigo",
+                    before=before(s["views"][0], prev_views, ui.fmt_num(prev_views)),
                     help=t("Reels + posts + stories views in the chosen period.")),
-        ui.kpi_tile(t("Interactions"), ui.fmt_num(s["interactions"][0]), s["interactions"][1], vs, icon_name="favorite",
-                    tone="rose", help=t("Likes, comments, shares and saves.")),
-        ui.kpi_tile(t("Engagement rate"), f"{s['engagement_rate'][0]:.2f}%", s["engagement_rate"][1], vs, icon_name="bolt",
-                    tone="orange", help=t("Interactions divided by views. Higher means people react more to your content.")),
+        ui.kpi_tile(t("Interactions"), ui.fmt_num(s["interactions"][0]), icon_name="favorite", tone="rose",
+                    before=before(s["interactions"][0], prev_inter, ui.fmt_num(prev_inter)),
+                    help=t("Likes, comments, shares and saves.")),
+        ui.kpi_tile(t("Engagement rate"), f"{s['engagement_rate'][0]:.2f}%", icon_name="bolt", tone="orange",
+                    before=before(s["engagement_rate"][0], prev_rate, f"{prev_rate:.2f}%"),
+                    help=t("Interactions divided by views. Higher means people react more to your content.")),
         followers.tile(project) if no_followers else
         ui.kpi_tile(t("Followers now"), f"{s['total_followers']:,.0f}", None,
                     f"{t('Net new followers')}: {s['net_followers'][0]:+,.0f}", icon_name="groups", tone="teal"),
     ])
 
     # ---------------- 2 main charts ----------------
+    def views_by_type_card() -> None:
+        """Views per content type over the chosen period: real totals, no daily spikes, no trend lines.
+        From the posts file: average views per post (types have different post counts). Typed-in numbers: totals."""
+        start, end = metrics.window(df, days)
+        posts = None
+        if project["meta"].get("performance_source") == "posts_csv" and (not chosen or "Instagram" in chosen):
+            posts = posts_insights.load(project["profile"].get("company_id"))
+        by_type = (metrics.views_by_type_from_posts(posts, start, end) if posts is not None
+                   else metrics.views_by_type_from_days(current))
+        per_post = posts is not None
+        by_type["label"] = by_type["label"].map(t)
+        value = "average" if per_post else "total"
+        by_type["text"] = [ui.fmt_num(r[value]) if (r["posts"] if per_post else r["total"]) else t("none in this period")
+                           for _, r in by_type.iterrows()]
+        by_type["tip_posts"] = [f"{int(n):,}" if per_post else "—" for n in by_type["posts"]]
+        by_type["tip_total"] = [f"{v:,.0f}" for v in by_type["total"]]
+        by_type["tip_avg"] = [f"{v:,.0f}" if per_post and n else "—" for v, n in zip(by_type["average"], by_type["posts"])]
+        span = t("{start} → {end}", start=f"{start:%d %b %Y}", end=f"{end:%d %b %Y}")
+        ui.section(t("Views by content type"),
+                   t("Average views per post · {span}", span=span) if per_post else t("Total views · {span}", span=span))
+        charts.show(charts.type_bars(by_type, value, t("Average views per post") if per_post else t("Total views")), height=190)
+        if per_post:
+            counts = " · ".join(f"{r['label']} {int(r['posts'])}" for _, r in by_type.iterrows())
+            st.caption(":material/fact_check: " + t("Source: the store's Instagram posts file. {n} posts in this period ({counts}). "
+                                                    "Bars show real averages, without trend lines or forecasts.",
+                                                    n=int(by_type["posts"].sum()), counts=counts))
+            if not int(by_type.loc[by_type["type"] == "stories_views", "posts"].iloc[0]):
+                st.caption(":material/info: " + t("The posts file has no stories, so stories show no views."))
+        else:
+            st.caption(":material/fact_check: " + t("Source: the daily numbers entered on Data input. "
+                                                    "Bars show real totals, without trend lines or forecasts."))
+
     chart_df, xfmt = metrics.resample_for_chart(current, days)
     grain = t("per week") if days > 31 else t("per day")
     left, right = st.columns(2, gap="medium")
     with left:
         with st.container(key="card_chart_views"):
-            ui.section(t("Views by content type"), t("Reels, posts and stories {grain}", grain=grain))
-            charts.show(charts.stacked_bars(chart_df, "date", {"reels_views": t("Reels"), "posts_views": t("Posts"),
-                                                               "stories_views": t("Stories")}, t("Views"), xfmt))
+            views_by_type_card()
     with right:
         with st.container(key="card_chart_followers"):
             ui.section(t("Follower movement"), t("How many you gained or lost") if no_followers

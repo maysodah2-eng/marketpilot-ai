@@ -67,3 +67,36 @@ def resample_for_chart(df: pd.DataFrame, days: int) -> tuple[pd.DataFrame, str]:
     weekly = df.set_index("date").resample("W-SAT")[NUMERIC[:-1] + ["net_followers"]].sum().reset_index()
     weekly["total_followers"] = df.set_index("date")["total_followers"].resample("W-SAT").last().values
     return weekly, "%d %b"
+
+
+TYPES = [("reels_views", "Reels"), ("posts_views", "Posts"), ("stories_views", "Stories")]  # column, label (fixed order)
+_POST_KIND = {"Reel": "reels_views", "Story": "stories_views"}  # anything else (Image, Carousel...) is a post
+
+
+def window(df: pd.DataFrame, days: int) -> tuple[pd.Timestamp, pd.Timestamp] | None:
+    """First and last day of the chosen period (the same window split_period uses)."""
+    if df.empty:
+        return None
+    end = df["date"].max()
+    return end - pd.Timedelta(days=days - 1), end
+
+
+def views_by_type_from_posts(posts: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
+    """One row per content type from the real posts list: how many posts, total views, average views per post."""
+    day = pd.to_datetime(posts["date"]).dt.normalize()
+    inside = posts[(day >= start) & (day <= end)]
+    kind = inside["type"].astype(str).map(_POST_KIND).fillna("posts_views")
+    views = pd.to_numeric(inside["views"], errors="coerce").fillna(0)
+    rows = []
+    for col, label in TYPES:
+        v = views[kind == col]
+        rows.append({"type": col, "label": label, "posts": int(len(v)), "total": float(v.sum()),
+                     "average": float(v.mean()) if len(v) else 0.0})
+    return pd.DataFrame(rows)
+
+
+def views_by_type_from_days(current: pd.DataFrame) -> pd.DataFrame:
+    """Totals per content type from daily numbers typed in on Data input (no post counts there: no averages)."""
+    return pd.DataFrame([{"type": col, "label": label, "posts": None,
+                          "total": float(current[col].sum()) if not current.empty else 0.0, "average": None}
+                         for col, label in TYPES])

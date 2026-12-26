@@ -72,6 +72,22 @@ def stacked_bars(df: pd.DataFrame, x: str, series: dict[str, str], y_title: str,
     ).transform_calculate(series_order=f"indexof({order}, datum.series)")
 
 
+def type_bars(df: pd.DataFrame, value: str, value_title: str) -> alt.Chart:
+    """One horizontal bar per content type (Reels / Posts / Stories, fixed order and colors), value written at the end.
+    df: label, value column, text (the written value), tip_posts / tip_total / tip_avg (for the tooltip)."""
+    order = list(df["label"])
+    base = alt.Chart(df).encode(
+        y=alt.Y("label:N", sort=order, title=None, axis=alt.Axis(labelFontSize=12, labelColor=INK, labelPadding=10)),
+        x=alt.X(f"{value}:Q", title=value_title, axis=alt.Axis(format="~s", tickCount=4), scale=alt.Scale(zero=True)),
+        tooltip=[alt.Tooltip("label:N", title=t("Type")), alt.Tooltip("tip_posts:N", title=t("Posts in the period")),
+                 alt.Tooltip("tip_total:N", title=t("Total views")), alt.Tooltip("tip_avg:N", title=t("Average views per post"))],
+    )
+    bars = base.mark_bar(cornerRadiusEnd=4, height={"band": 0.55}).encode(
+        color=alt.Color("label:N", scale=alt.Scale(domain=order, range=[INDIGO, ORANGE, TEAL][: len(order)]), legend=None))
+    labels = base.mark_text(align="left", dx=6, color=INK, fontSize=12, fontWeight=600).encode(text="text:N")
+    return alt.layer(bars, labels)
+
+
 def gain_loss_bars(df: pd.DataFrame, x: str, gain: str, loss: str, x_format: str = "%d %b") -> alt.Chart:
     """New followers above zero, unfollows below zero."""
     new, lost = t("New followers"), t("Unfollows")
