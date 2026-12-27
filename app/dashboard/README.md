@@ -121,6 +121,9 @@ One-time setup:
 1. **Token with publishing permission.** Same app as "Followers from Instagram", but the token must include
    `instagram_business_content_publish` (Instagram → API setup with Instagram login → Permissions → Add, then
    **Generate token** again). Paste it after `INSTAGRAM_TOKEN=` in `.env`. Try on a test account first.
+   **New Meta apps** only show "API setup with Unified login". Then add the permissions `instagram_basic` and
+   `instagram_content_publish`, generate the token there, and put it in `.env` as `INSTAGRAM_PUBLISH_TOKEN=` with the
+   account's ID as `INSTAGRAM_ACCOUNT_ID=`. Publishing then uses graph.facebook.com; the follower reader is unchanged.
 2. **Picture storage.** Supabase → Storage → New bucket `post-images` → **Public**. `SUPABASE_URL` and
    `SUPABASE_SERVICE_ROLE_KEY` in `.env`.
 3. `ANTHROPIC_API_KEY` in `.env` for the caption (optional `CAPTION_MODEL`, default: `ANTHROPIC_MODEL`).

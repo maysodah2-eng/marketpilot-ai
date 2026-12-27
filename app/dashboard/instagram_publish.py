@@ -12,6 +12,9 @@ Nothing is published without those two steps, and only posts with the status App
 
 Needs (README.md, "Publishing on Instagram"):
   INSTAGRAM_TOKEN            the same token as instagram.py, made WITH the permission instagram_business_content_publish
+    or, for new Meta apps (Instagram API with Unified Login):
+  INSTAGRAM_PUBLISH_TOKEN + INSTAGRAM_ACCOUNT_ID   token from "API setup with Unified login" (permissions
+                             instagram_basic + instagram_content_publish) and the Instagram account ID
   SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY   for the picture
   INSTAGRAM_MAX_POSTS_PER_DAY  optional, default 2 (Meta allows 100 a day; the pilot keeps it small)
 
@@ -39,6 +42,14 @@ WAIT_TRIES, WAIT_SECONDS = 12, 3   # up to ~36 s for Instagram to fetch the pict
 
 
 NOT_SET_UP = "Automatic publishing is not set up yet."
+FB_API = "https://graph.facebook.com"   # Instagram API with Unified Login (new Meta apps)
+
+
+def _unified() -> tuple[str, str]:
+    """(token, Instagram account ID) when publishing uses a Unified Login token, else ("", "").
+    Unified Login: calls go to graph.facebook.com with the Instagram account ID; /me does not give it."""
+    token, ig_id = settings.env("INSTAGRAM_PUBLISH_TOKEN"), settings.env("INSTAGRAM_ACCOUNT_ID")
+    return (token, ig_id) if token and ig_id else ("", "")
 
 
 class PublishError(Exception):
@@ -61,7 +72,9 @@ def ready(cid: str | None) -> str:
     # Owner-facing: no setting names here (the setup steps are in README.md, "Publishing on Instagram").
     if settings.test_mode():
         return NOT_SET_UP
-    if not instagram.connected(cid):
+    if not cid or str(cid).lower() != instagram.company_id():
+        return NOT_SET_UP
+    if not (_unified()[0] or instagram.connected(cid)):
         return NOT_SET_UP
     url, key = _storage()
     if not (url and key):
@@ -185,11 +198,24 @@ def upload_image(jpeg: bytes, cid: str) -> str:
     return f"{url}/storage/v1/object/public/{BUCKET}/{path}"
 
 
-def _post(path: str, **params) -> dict:
+def _get(host: str, path: str, **params) -> dict:
+    """GET on either Instagram host; errors become safe messages (never the token)."""
     try:
-        r = requests.post(f"{instagram.API}/{instagram.VERSION}/{path}", data=params, timeout=60)
+        r = requests.get(f"{host}/{instagram.VERSION}/{path}", params=params, timeout=30)
+    except requests.RequestException:
+        raise PublishError("Could not reach Instagram. Check the internet connection.") from None
+    return _check(r)
+
+
+def _post(path: str, host: str = instagram.API, **params) -> dict:
+    try:
+        r = requests.post(f"{host}/{instagram.VERSION}/{path}", data=params, timeout=60)
     except requests.RequestException:  # its text can hold the token: never pass it on
         raise PublishError("Could not reach Instagram. Check the internet connection.") from None
+    return _check(r)
+
+
+def _check(r) -> dict:
     try:
         data = r.json()
     except ValueError:
@@ -222,25 +248,26 @@ def publish(cid: str, image_url: str, caption: str) -> dict:
         row = everything.setdefault(instagram.company_id(), {})
         if _today_count(row) >= _max_per_day():
             raise PublishError(f"Already {_max_per_day()} posts published today (the pilot's daily limit).")
-        token = instagram._token(row)  # noqa: SLF001
+        u_token, u_id = _unified()
+        token = u_token or instagram._token(row)  # noqa: SLF001
         data_loader._write_json(instagram.FILE, everything)  # noqa: SLF001
 
-    try:
-        me = instagram._get(f"{instagram.VERSION}/me", fields="user_id,username", access_token=token)  # noqa: SLF001
-    except instagram.InstagramError as err:
-        raise PublishError(str(err)) from None
-    ig_id = me.get("user_id") or me.get("id")
+    if u_token:   # Unified Login: graph.facebook.com + the Instagram account ID from .env
+        host, ig_id = FB_API, u_id
+    else:         # Instagram Login: graph.instagram.com, the account comes from /me
+        host = instagram.API
+        ig_id = _get(host, "me", fields="user_id,username", access_token=token)
+        ig_id = ig_id.get("user_id") or ig_id.get("id")
     if not ig_id:
         raise PublishError("Instagram did not say which account the token belongs to.")
 
-    container = _post(f"{ig_id}/media", image_url=image_url, caption=caption, access_token=token).get("id")
+    container = _post(f"{ig_id}/media", host, image_url=image_url, caption=caption, access_token=token).get("id")
     if not container:
         raise PublishError("Instagram did not prepare the post.")
     for _ in range(WAIT_TRIES):
         try:
-            status = instagram._get(f"{instagram.VERSION}/{container}", fields="status_code",  # noqa: SLF001
-                                    access_token=token).get("status_code")
-        except instagram.InstagramError:
+            status = _get(host, container, fields="status_code", access_token=token).get("status_code")
+        except PublishError:
             status = None
         if status == "FINISHED":
             break
@@ -250,13 +277,12 @@ def publish(cid: str, image_url: str, caption: str) -> dict:
     else:
         raise PublishError("Instagram is taking too long to prepare the post. Try again in a few minutes.")
 
-    media_id = _post(f"{ig_id}/media_publish", creation_id=container, access_token=token).get("id")
+    media_id = _post(f"{ig_id}/media_publish", host, creation_id=container, access_token=token).get("id")
     if not media_id:
         raise PublishError("Instagram did not confirm the post.")
     try:
-        permalink = instagram._get(f"{instagram.VERSION}/{media_id}", fields="permalink",  # noqa: SLF001
-                                   access_token=token).get("permalink", "")
-    except instagram.InstagramError:
+        permalink = _get(host, media_id, fields="permalink", access_token=token).get("permalink", "")
+    except PublishError:
         permalink = ""
 
     with instagram._LOCK:  # noqa: SLF001
