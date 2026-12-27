@@ -56,7 +56,7 @@ UNCONFIRMED_TAILOR_MADE_CLAIMS = [
 _BLOCKED_OWNER_FACT_TOPICS = {"tailor_made", "black_friday"}
 # The caption must really talk about its topic (regex on normalized text). Prices and sizes are checked by number instead.
 _REQUIRED = {
-    "warranty": r"كفال|مكفول", "delivery_area": r"الاردن", "delivery_fees": r"توصيل",
+    "warranty": r"ضمان|كفال|مكفول", "delivery_area": r"الاردن", "delivery_fees": r"توصيل",
     "payment_methods": r"كاش|كليك|cliq|نقد", "mattress_note": r"فرش|مرتب", "black_friday": r"عروض|عرض",
     "standard_sizes": r"خزانه|دولاب|wardrobe|كورنر|corner|(?:ال)?زاويه|ركن",
 }
@@ -201,6 +201,8 @@ def check_caption(caption, item, strict_facts=False):
     for pattern, reason in _BANNED:
         if item.get("topic_key") == "black_friday" and reason == "mentions discounts":
             pattern = r"خصم|خصومات|تخفيض|تنزيل|تنزيلات"       # the word 'offers' is allowed; discounts are not
+        if item.get("topic_key") == "warranty" and reason == "promises a guarantee":
+            pattern = r"نضمن|مضمون"
         if re.search(pattern, text):
             problems.append(reason)
     key = item.get("topic_key")
