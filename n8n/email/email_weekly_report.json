@@ -1,0 +1,194 @@
+{
+  "name": "MarketPilot — Email: weekly report",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                6
+              ],
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "0ef670ab-7336-43e9-9fc6-b12ac4df6a52",
+      "name": "Every Saturday 9:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "216ae974-41d9-4f03-b023-31f5c78bb9ec",
+              "name": "owner_email",
+              "value": "PUT_OWNER_EMAIL_HERE",
+              "type": "string"
+            },
+            {
+              "id": "53b1906b-efb7-49de-a5b7-b29ee27f54ca",
+              "name": "from_email",
+              "value": "PUT_GMAIL_HERE",
+              "type": "string"
+            },
+            {
+              "id": "87074f0b-248c-4fd1-8410-13e61306d70a",
+              "name": "dashboard_url",
+              "value": "http://localhost:8501",
+              "type": "string"
+            },
+            {
+              "id": "be5a9593-42b2-459d-a85a-1f69d008f1f4",
+              "name": "store_name",
+              "value": "LeMoN Furniture",
+              "type": "string"
+            },
+            {
+              "id": "b96111fe-63f7-41c7-86b1-d513ac728076",
+              "name": "include_test",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4d14c749-bdfc-44dd-abad-abb3859c1826",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "notes": "Change these 3 values once: the owner's email, the Gmail you send from (same as the SMTP credential), the dashboard link. include_test = true while you try it with test messages; false for the real store.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH w AS (\n  SELECT * FROM mp.agent_logs\n  WHERE created_at >= now() - interval '7 days' AND (channel <> 'test' OR $1::boolean)\n), prev AS (\n  SELECT * FROM mp.agent_logs\n  WHERE created_at >= now() - interval '14 days' AND created_at < now() - interval '7 days'\n    AND (channel <> 'test' OR $1::boolean)\n)\nSELECT\n  (SELECT count(*) FROM w WHERE source = 'customer')                                              AS customer_msgs,\n  (SELECT count(*) FROM w WHERE source = 'customer' AND NOT escalated AND agent_status = 'success') AS answered_alone,\n  (SELECT count(*) FROM w WHERE escalated)                                                        AS escalated,\n  (SELECT count(*) FROM w WHERE discount_request)                                                 AS discount_requests,\n  (SELECT count(*) FROM w WHERE source = 'owner')                                                 AS owner_requests,\n  (SELECT round(avg(latency_ms) / 1000.0, 1) FROM w WHERE source = 'customer')                    AS avg_seconds,\n  (SELECT count(*) FROM prev WHERE source = 'customer')                                           AS prev_customer_msgs,\n  (SELECT count(*) FROM mp.escalations WHERE status <> 'resolved' AND (channel <> 'test' OR $1::boolean)) AS open_cases,\n  (SELECT coalesce(json_agg(t), '[]'::json) FROM (\n     SELECT sub_intent, count(*) AS n FROM w WHERE source = 'customer' AND sub_intent IS NOT NULL\n     GROUP BY sub_intent ORDER BY n DESC LIMIT 5) t)                                              AS top_topics;\n",
+        "options": {
+          "queryReplacement": "={{ [$('Settings').first().json.include_test] }}"
+        }
+      },
+      "id": "9de62641-44fd-4187-91bd-ad1ef3cb33d9",
+      "name": "Numbers of the last 7 days",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        440,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": null,
+          "name": "marketpilot_db"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Weekly report for the owner: plain numbers, last week next to the week before, no % and no arrows.\nconst s = $('Settings').first().json;\nconst r = $input.first().json;\nconst n = (v) => Number(v ?? 0);\nconst TOPIC = {\n  price_inquiry: 'أسعار', product_inquiry: 'منتجات', product_specification: 'مقاسات ومواصفات', availability_inquiry: 'توفر',\n  delivery_inquiry: 'توصيل', store_information: 'الموقع والدوام', product_images_request: 'طلب صور', cleaning_care_inquiry: 'تنظيف وعناية',\n  payment_inquiry: 'طرق الدفع', customization_request: 'تفصيل خاص', purchase_intent: 'بدهم يشتروا', order_inquiry: 'طلبات موجودة',\n  invoice_request: 'فواتير', complaint: 'شكاوى', context_dependent: 'تكملة محادثة', greeting: 'تحية', thanks_feedback: 'شكر',\n  other: 'أخرى',\n};\nconst esc = (t) => String(t ?? '').replace(/[&<>\"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));\nconst msgs = n(r.customer_msgs), alone = n(r.answered_alone), prev = n(r.prev_customer_msgs);\nconst share = msgs ? Math.round((alone / msgs) * 100) : 0;\nconst compare = prev === 0 ? 'ما في أرقام للأسبوع اللي قبله' : msgs > prev ? 'أكتر من الأسبوع اللي قبله' : msgs < prev ? 'أقل من الأسبوع اللي قبله' : 'نفس الأسبوع اللي قبله';\nlet topics = r.top_topics;\nif (typeof topics === 'string') topics = JSON.parse(topics);\nconst topicRows = (topics || []).map((t) => `<li>${esc(TOPIC[t.sub_intent] || t.sub_intent)}: ${n(t.n)}</li>`).join('') || '<li>ما في رسائل هالأسبوع</li>';\nconst row = (label, value, note = '') => `<tr><td style=\"padding:8px 10px;background:#f4f6fa;width:210px\">${label}</td><td style=\"padding:8px 10px;border-bottom:1px solid #eee\"><b>${value}</b>${note ? ` <span style=\"color:#7a8494\">· ${note}</span>` : ''}</td></tr>`;\nconst test = s.include_test ? ' (مع رسائل التجربة)' : '';\nconst html = `<div dir=\"rtl\" style=\"font-family:Tahoma,Arial,sans-serif;font-size:15px;line-height:1.7;color:#1d2433;max-width:600px\">\n<h2 style=\"margin:0 0 4px;color:#0f5c52\">${esc(s.store_name)} · تقرير الأسبوع</h2>\n<p style=\"margin:0 0 14px;color:#5b6678\">آخر 7 أيام${test}</p>\n<table style=\"border-collapse:collapse;width:100%;font-size:14px\">\n${row('رسائل الزباين', msgs, `الأسبوع اللي قبله: ${prev} · ${compare}`)}\n${row('النظام رد عليها لحاله', alone, msgs ? `${share}% من الرسائل` : '')}\n${row('تحوّلت إلك', n(r.escalated), n(r.discount_requests) ? `منها ${n(r.discount_requests)} طلب خصم` : '')}\n${row('حالات لسا مفتوحة', n(r.open_cases))}\n${row('طلباتك من الوكلاء', n(r.owner_requests), 'تسويق و SEO')}\n${row('متوسط وقت الرد', r.avg_seconds == null ? '—' : `${r.avg_seconds} ثانية`)}\n</table>\n<h3 style=\"margin:18px 0 6px;color:#0f5c52\">أكتر شي سألوا عنه</h3><ul style=\"margin:0;padding-right:20px\">${topicRows}</ul>\n<p style=\"margin:18px 0\"><a href=\"${esc(s.dashboard_url)}\" style=\"background:#0f5c52;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none\">افتح الداشبورد</a></p>\n<p style=\"color:#7a8494;font-size:12px\">MarketPilot AI · تقرير تلقائي كل سبت</p></div>`;\nreturn [{ json: { subject: `تقرير الأسبوع · ${s.store_name} · ${msgs} رسالة`, html } }];\n"
+      },
+      "id": "624534d7-3f98-491c-b448-2c818240e60f",
+      "name": "Build email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Settings').first().json.from_email }}",
+        "toEmail": "={{ $('Settings').first().json.owner_email }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "9798b3db-d504-44b2-9fbc-4bcb5efab625",
+      "name": "Send email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        880,
+        0
+      ],
+      "credentials": {
+        "smtp": {
+          "id": null,
+          "name": "Gmail SMTP"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every Saturday 9:00": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Numbers of the last 7 days",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Numbers of the last 7 days": {
+      "main": [
+        [
+          {
+            "node": "Build email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build email": {
+      "main": [
+        [
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

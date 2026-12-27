@@ -1,0 +1,214 @@
+{
+  "name": "MarketPilot — Email: escalation alert",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 2
+            }
+          ]
+        }
+      },
+      "id": "5d211c44-8db9-4217-809e-2b388e09089e",
+      "name": "Every 2 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "73ebbdcb-3f73-444c-8801-f5d3d1d715fb",
+              "name": "owner_email",
+              "value": "PUT_OWNER_EMAIL_HERE",
+              "type": "string"
+            },
+            {
+              "id": "3894ad4e-7baa-4a80-8dab-ed7556993747",
+              "name": "from_email",
+              "value": "PUT_GMAIL_HERE",
+              "type": "string"
+            },
+            {
+              "id": "85e5072a-ca88-49f6-a744-557a8d20a30e",
+              "name": "dashboard_url",
+              "value": "http://localhost:8501",
+              "type": "string"
+            },
+            {
+              "id": "08be6990-c43d-41e2-821f-c60757e029ce",
+              "name": "store_name",
+              "value": "LeMoN Furniture",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ee8e2fd8-a4ea-4530-89b7-a1964119de6d",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "notes": "Change these 3 values once: the owner's email, the Gmail you send from (same as the SMTP credential), the dashboard link.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "ALTER TABLE mp.escalations ADD COLUMN IF NOT EXISTS emailed_at TIMESTAMPTZ;",
+        "options": {}
+      },
+      "id": "273802e9-92b5-498b-a6f8-e41335a6d8f0",
+      "name": "Make sure emailed_at exists",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        440,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": null,
+          "name": "marketpilot_db"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH picked AS (\n  SELECT escalation_id FROM mp.escalations\n  WHERE emailed_at IS NULL AND created_at > now() - interval '1 day'\n  ORDER BY created_at LIMIT 10\n  FOR UPDATE SKIP LOCKED\n)\nUPDATE mp.escalations e SET emailed_at = now()\nFROM picked WHERE e.escalation_id = picked.escalation_id\nRETURNING e.escalation_id, e.channel, e.customer_id, e.message_text, e.trigger, e.escalation_reason, e.created_at;",
+        "options": {}
+      },
+      "id": "1cfd74e9-4fb7-446d-8daf-81d1af01b84b",
+      "name": "New cases (mark as emailed)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        660,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": null,
+          "name": "marketpilot_db"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// One email per new case handed to the owner. Arabic, short, with a link to the dashboard.\nconst s = $('Settings').first().json;\nconst TRIGGER = {\n  discount_request: 'طلب خصم', order_confirmation: 'تأكيد طلب', complaint: 'شكوى',\n  custom_size: 'مقاس خاص', low_confidence: 'النظام مش متأكد من الجواب', router_escalate: 'بحاجة لصاحب المحل',\n  agent_error: 'الوكيل ما قدر يرد', source_not_owner: 'طلب لازم يوافق عليه صاحب المحل', agent_escalated: 'الوكيل حوّلها',\n};\nconst CHANNEL = { whatsapp: 'واتساب', instagram: 'إنستغرام', web_chat: 'الموقع', dashboard: 'الداشبورد', test: 'تجربة' };\nconst esc = (t) => String(t ?? '').replace(/[&<>\"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));\n\nreturn $input.all().filter((i) => i.json.escalation_id).map((i) => {\n  const e = i.json;\n  const why = TRIGGER[e.trigger] || e.trigger;\n  const channel = CHANNEL[e.channel] || e.channel;\n  const when = new Date(e.created_at).toLocaleString('ar-JO', { timeZone: 'Asia/Amman', dateStyle: 'medium', timeStyle: 'short' });\n  const test = e.channel === 'test' ? '[تجربة] ' : '';\n  return { json: {\n    subject: `${test}رسالة زبون بتحتاجك: ${why}`,\n    html: `<div dir=\"rtl\" style=\"font-family:Tahoma,Arial,sans-serif;font-size:15px;line-height:1.7;color:#1d2433;max-width:560px\">\n<h2 style=\"margin:0 0 8px;color:#0f5c52\">${esc(s.store_name)} · رسالة بتحتاجك</h2>\n<p style=\"margin:0 0 14px\">النظام حوّل هاي الرسالة إلك لأنه <b>${esc(why)}</b>.</p>\n<table style=\"border-collapse:collapse;width:100%;font-size:14px\">\n<tr><td style=\"padding:6px 10px;background:#f4f6fa;width:120px\">رسالة الزبون</td><td style=\"padding:6px 10px;border-bottom:1px solid #eee\">${esc(e.message_text)}</td></tr>\n<tr><td style=\"padding:6px 10px;background:#f4f6fa\">السبب</td><td style=\"padding:6px 10px;border-bottom:1px solid #eee\">${esc(e.escalation_reason)}</td></tr>\n<tr><td style=\"padding:6px 10px;background:#f4f6fa\">القناة</td><td style=\"padding:6px 10px;border-bottom:1px solid #eee\">${esc(channel)}${e.customer_id ? ' · ' + esc(e.customer_id) : ''}</td></tr>\n<tr><td style=\"padding:6px 10px;background:#f4f6fa\">الوقت</td><td style=\"padding:6px 10px\">${esc(when)}</td></tr>\n</table>\n<p style=\"margin:18px 0\"><a href=\"${esc(s.dashboard_url)}\" style=\"background:#0f5c52;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none\">افتح الداشبورد ورد على الزبون</a></p>\n<p style=\"color:#7a8494;font-size:12px\">MarketPilot AI · رقم الحالة ${esc(e.escalation_id)}</p></div>`,\n  } };\n});\n"
+      },
+      "id": "b2e40efe-93a8-4736-b706-4cc4dc1a2800",
+      "name": "Build email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Settings').first().json.from_email }}",
+        "toEmail": "={{ $('Settings').first().json.owner_email }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "2075ce4c-02b4-42ad-a980-11223780f2ec",
+      "name": "Send email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1100,
+        0
+      ],
+      "credentials": {
+        "smtp": {
+          "id": null,
+          "name": "Gmail SMTP"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every 2 minutes": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Make sure emailed_at exists",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Make sure emailed_at exists": {
+      "main": [
+        [
+          {
+            "node": "New cases (mark as emailed)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New cases (mark as emailed)": {
+      "main": [
+        [
+          {
+            "node": "Build email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build email": {
+      "main": [
+        [
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
