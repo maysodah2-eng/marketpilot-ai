@@ -181,14 +181,33 @@ def caption_warnings(caption: str, suggestion: str) -> list[str]:
     return new
 
 
+def _create_bucket(url: str, key: str) -> bool:
+    """Creates the public bucket the first time (the service key is allowed to). True if it exists now."""
+    try:
+        r = requests.post(f"{url}/storage/v1/bucket", timeout=30,
+                          headers={"Authorization": f"Bearer {key}", "apikey": key},
+                          json={"id": BUCKET, "name": BUCKET, "public": True,
+                                "allowed_mime_types": ["image/jpeg"], "file_size_limit": 8 * 1024 * 1024})
+    except requests.RequestException:
+        return False
+    return r.status_code in (200, 201) or "already exists" in r.text.lower()
+
+
 def upload_image(jpeg: bytes, cid: str) -> str:
-    """Saves the picture (already JPEG, from prepare()) in the public bucket and returns its public address."""
+    """Saves the picture (already JPEG, from prepare()) in the public bucket and returns its public address.
+    If the bucket "post-images" does not exist yet, it is created once (public, JPEG only, up to 8 MB)."""
     url, key = _storage()
     path = f"{cid}/{datetime.now():%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:8]}.jpg"
+
+    def send():
+        return requests.post(f"{url}/storage/v1/object/{BUCKET}/{path}", data=jpeg, timeout=60,
+                             headers={"Authorization": f"Bearer {key}", "apikey": key,
+                                      "Content-Type": "image/jpeg", "x-upsert": "false"})
+
     try:
-        r = requests.post(f"{url}/storage/v1/object/{BUCKET}/{path}", data=jpeg, timeout=60,
-                          headers={"Authorization": f"Bearer {key}", "apikey": key,
-                                   "Content-Type": "image/jpeg", "x-upsert": "false"})
+        r = send()
+        if (r.status_code in (400, 404) and "not found" in r.text.lower()) and _create_bucket(url, key):
+            r = send()
     except requests.RequestException:
         raise PublishError("Could not reach the picture storage. Check the internet connection.") from None
     if r.status_code == 404 or "not found" in r.text.lower():

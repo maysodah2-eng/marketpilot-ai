@@ -124,8 +124,9 @@ One-time setup:
    **New Meta apps** only show "API setup with Unified login". Then add the permissions `instagram_basic` and
    `instagram_content_publish`, generate the token there, and put it in `.env` as `INSTAGRAM_PUBLISH_TOKEN=` with the
    account's ID as `INSTAGRAM_ACCOUNT_ID=`. Publishing then uses graph.facebook.com; the follower reader is unchanged.
-2. **Picture storage.** Supabase → Storage → New bucket `post-images` → **Public**. `SUPABASE_URL` and
-   `SUPABASE_SERVICE_ROLE_KEY` in `.env`.
+2. **Picture storage.** Nothing to do by hand: with `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set, the first
+   publish creates the public bucket `post-images` (JPEG only, up to 8 MB). To make it yourself instead:
+   Supabase → Storage → New bucket `post-images` → **Public**.
 3. `ANTHROPIC_API_KEY` in `.env` for the caption (optional `CAPTION_MODEL`, default: `ANTHROPIC_MODEL`).
 4. Optional: `INSTAGRAM_MAX_POSTS_PER_DAY=2` (the pilot's own daily limit; Meta allows 100 a day).
 
