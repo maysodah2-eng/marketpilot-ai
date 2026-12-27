@@ -5,7 +5,7 @@ Two small workflows that reach the store owner by email, even when the dashboard
 | File | When | What |
 |---|---|---|
 | `email_escalation_alert.json` | every 2 minutes | One email per new case in `mp.escalations` (discount, complaint, low confidence…): the customer's message, why it was handed over, the channel, the time, and a button to the dashboard. Test-channel cases get `[تجربة]` in the subject. |
-| `email_weekly_report.json` | every Saturday 9:00 | Last 7 days from `mp.agent_logs`: customer messages (next to the week before, no % or arrows), answered by the system alone, handed to the owner, open cases, owner requests, average reply time, top 5 topics. |
+| `email_weekly_report.json` | every Saturday 9:00 | Last 7 days from `mp.agent_logs`: customer messages (next to the week before, no % or arrows), answered by the system alone (a reply, a clarifying question, or a greeting, without going to the owner), handed to the owner, open cases, owner requests, average reply time, top 5 topics. |
 
 Nothing in the Main Agent changes. The alert workflow adds one column, `mp.escalations.emailed_at`, so each case is emailed once
 (`ALTER TABLE … ADD COLUMN IF NOT EXISTS`, safe to run again; also in `database/main_agent/init.sql` for new installs).
