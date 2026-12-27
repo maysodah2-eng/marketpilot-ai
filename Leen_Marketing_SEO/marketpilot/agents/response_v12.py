@@ -81,8 +81,9 @@ def _marketing_reply(response, data, status):
     return _reply(status)
 
 
-def _marketing_posts(data):
-    posts = []
+def _marketing_items(data):
+    """Split plan items into ready posts (contract slot) and items held for the owner's review."""
+    posts, held = [], []
 
     for item in data.get("items", []):
         if not isinstance(item, dict):
@@ -99,7 +100,6 @@ def _marketing_posts(data):
         )
 
         review_reason = item.get("caption_issues", [])
-
         if not isinstance(review_reason, list):
             review_reason = [str(review_reason)] if review_reason else []
 
@@ -113,17 +113,32 @@ def _marketing_posts(data):
         if not isinstance(hashtags, list):
             hashtags = []
 
+        if needs_review:
+            # The Main Agent reads `posts` as ready suggestions (contract v1.3), so owner-held,
+            # rejected or not-yet-captioned items go to `held_items` with the reason instead.
+            held.append({
+                "platform": item.get("platform") or "instagram",
+                "topic": item.get("topic") or "",
+                "suggested_time": suggested_time,
+                "review_reason": review_reason,
+                "caption_status": status or "pending",
+            })
+            continue
+
         posts.append({
             "platform": item.get("platform") or "instagram",
-            "caption": caption if isinstance(caption, str) else "",
+            "caption": caption,
             "hashtags": hashtags,
             "suggested_time": suggested_time,
-            "needs_review": needs_review,
-            "review_reason": review_reason,
-            "caption_status": status or "pending",
         })
 
-    return posts
+    return posts, held
+
+
+def _marketing_posts(data):
+    return _marketing_items(data)[0]
+
+
 def _escalation_reason(agent, response, data):
     """Explain existing human-review states without escalating technical errors."""
     if agent == "marketing":
@@ -161,7 +176,9 @@ def adapt_agent_response(response, *, agent):
         legacy_data = response.get("result")
         data = deepcopy(legacy_data) if isinstance(legacy_data, dict) else {}
         if agent == "marketing":
-            data["posts"] = _marketing_posts(data)
+            data["posts"], held = _marketing_items(data)
+            if held:
+                data["held_items"] = held  # addition only: what the owner still has to check
         elif agent == "seo":
             # Preserve task-specific fields and expose the contract's stable
             # collection slots. Presence checklist items are platform-audit
