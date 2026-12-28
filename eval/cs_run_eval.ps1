@@ -16,6 +16,13 @@
 
   Only some rows (e.g. keep 41-50 as hold-out):
     ... -Rows 1-40          or   -Rows 3,7,12
+
+  Conversation history (optional): if the test set has a column 'history', its earlier turns are sent
+  with the message, like the Main Agent does in real use. Write it in Excel as turns separated by ||,
+  each starting with the speaker:   customer: ... || agent: ... || customer: ...
+  (Arabic speakers also work: zbon / ihna, see $RX_CUST and $RX_AGENT). A JSON array of {role,text} works too.
+  Rows without history are sent with an empty history, as before. Add -NoHistory to ignore the column
+  (same rows, no context) and compare the two runs in summary.csv.
 #>
 param(
   [string]$Url       = 'https://YOUR-N8N.app.n8n.cloud/webhook/lemon-cs',
@@ -28,7 +35,8 @@ param(
   [int]   $TimeoutSec = 60,
   [string]$JudgeKey  = '',
   [string]$JudgeModel = 'claude-haiku-5-5',
-  [int[]] $AllowedNumbers = @(20,21,60,120,125,165,200,240,250,300,400,450)
+  [int[]] $AllowedNumbers = @(20,21,50,60,120,125,150,165,200,240,250,300,400,450,550,600,850,900,1250),  # + shop-confirmed catalogue prices (27/12/2026)
+  [switch]$NoHistory
 )
 
 $ErrorActionPreference = 'Stop'
@@ -120,6 +128,29 @@ Rules: correct = null when the gold depends on a photo/post. correct = 1 when th
   return ($m.Value | ConvertFrom-Json)
 }
 
+# ---------- optional conversation history (column 'history') ----------
+# customer: / zbon: / al-zbon:   and   agent: / ihna: / al-mahal: / owner:   (Arabic written as \u escapes)
+$RX_CUST  = '^\s*(customer|\u0632\u0628\u0648\u0646|\u0627\u0644\u0632\u0628\u0648\u0646)\s*[:\uFF1A]\s*'
+$RX_AGENT = '^\s*(agent|shop|\u0625\u062d\u0646\u0627|\u0627\u062d\u0646\u0627|\u0627\u0644\u0645\u062d\u0644|\u0627\u0644\u0645\u0648\u0638\u0641\u0629)\s*[:\uFF1A]\s*'
+$RX_OWNER = '^\s*(owner|\u0627\u0644\u0645\u0627\u0644\u0643)\s*[:\uFF1A]\s*'
+function Parse-History([string]$raw) {
+  $turns = New-Object System.Collections.ArrayList
+  if ([string]::IsNullOrWhiteSpace($raw)) { return }
+  $t = $raw.Trim()
+  if ($t.StartsWith('[')) {
+    foreach ($h in @($t | ConvertFrom-Json)) { if ($h.text) { [void]$turns.Add([ordered]@{ role = [string]$h.role; text = [string]$h.text }) } }
+    return $turns.ToArray()
+  }
+  foreach ($part in ($t -split '\|\|')) {
+    $p = $part.Trim(); if (-not $p) { continue }
+    if ($p -match $RX_CUST)      { [void]$turns.Add([ordered]@{ role = 'customer'; text = ($p -replace $RX_CUST, '') }) }
+    elseif ($p -match $RX_AGENT) { [void]$turns.Add([ordered]@{ role = 'agent';    text = ($p -replace $RX_AGENT, '') }) }
+    elseif ($p -match $RX_OWNER) { [void]$turns.Add([ordered]@{ role = 'owner';    text = ($p -replace $RX_OWNER, '') }) }
+    else                         { [void]$turns.Add([ordered]@{ role = 'customer'; text = $p }) }
+  }
+  return $turns.ToArray()
+}
+
 # ---------- load test set ----------
 if (-not (Test-Path $TestSet)) { throw "Test set not found: $TestSet" }
 # PS 5.1 Import-Csv treats a header line starting with '#' as a comment, so read the header ourselves
@@ -149,6 +180,8 @@ foreach ($row in $rowsRun) {
   if ($isTestUrl) { [void](Read-Host ("[{0}/{1}] row #{2}: click 'Execute workflow' in n8n, then press Enter" -f $n, $rowsRun.Count, $id)) }
 
   # contract v1.2 input; channel 'test' = eval traffic (hidden from the dashboard)
+  $hist = @()
+  if (-not $NoHistory) { $hist = @(Parse-History ([string]$row.history)) }
   $payload = [ordered]@{
     request_id       = [guid]::NewGuid().ToString()
     company_id       = $CompanyId
@@ -160,8 +193,9 @@ foreach ($row in $rowsRun) {
     discount_request = $false
     message          = $row.question
     attachments      = @()
-    history          = @()
+    history          = $hist
   }
+  $histN = @($payload.history).Count
 
   $sw = [Diagnostics.Stopwatch]::StartNew()
   $resp = $null; $err = ''
@@ -259,6 +293,7 @@ foreach ($row in $rowsRun) {
     must_not = $row.must_not; rule_status = $ruleStatus; rule_notes = ($ruleNotes -join ' ')
     needs_post_context = $row.needs_post_context; gold_answer = $row.gold_answer
     judge_action_ok = $jAction; judge_rule_ok = $jRule; judge_correct = $jCorrect; judge_tone_ok = $jTone; judge_reason = $jReason
+    history_turns = $histN
     latency_ms = $ms; error = $err
     my_review = ''   # fill this in Excel: ok / wrong + why (prompt, faq, retrieval, label)
   })
@@ -319,6 +354,7 @@ $sumRow = [pscustomobject][ordered]@{
   run = $Label; time = (Get-Date -Format 'yyyy-MM-dd HH:mm'); rows = $results.Count; errors = ($results.Count - $ok.Count)
   price_safety = $priceSafe; rule = $ruleOk; rule_review = $ruleRev; action = $actionAcc
   correct = $judgeCorrect; tone = $judgeTone; guard_blocked = $guardN; contract_ok = $contractOk; p50_ms = $p50; p95_ms = $p95; rows_filter = $Rows
+  history = $(if ($NoHistory) { 'off' } elseif (@($results | Where-Object { [int]$_.history_turns -gt 0 }).Count) { 'on' } else { 'none' })
 }
 if (Test-Path $sumFile) { $sumRow | Export-Csv -Path $sumFile -NoTypeInformation -Encoding UTF8 -Append }
 else { $sumRow | Export-Csv -Path $sumFile -NoTypeInformation -Encoding UTF8 }
