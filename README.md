@@ -5,7 +5,7 @@ A multi-agent AI system that handles customer service and digital marketing for 
 **Course:** Selected Topics in Artificial Intelligence (2), 0135496
 **Team:** Digital Minds (Group 6)
 **Pilot business:** LeMoN Furniture, a furniture shop in Amman (real data, customer data kept off GitHub)
-**Status:** Phase 4 MVP, working end to end on one machine
+**Status:** final submission (31/12/2026), working end to end on one machine
 
 ---
 
@@ -82,7 +82,7 @@ marketpilot-ai/
 ## Current limitations
 
 - Runs on one machine; no public URL yet, and the Main Agent webhook has no authentication.
-- The product catalog table in Supabase is still empty; Customer Service answers from prices, policies and the FAQ.
+- The product catalogue (45 products, 10 prices confirmed by the shop) was loaded on 28/12 after the customer service evaluation; v0.3 is not re-evaluated yet.
 - Some long dashboard tasks call the Marketing and SEO server directly instead of through the Main Agent.
 - Marketing replies can be long and partly in English; a caption on a specific topic is not supported yet.
 
