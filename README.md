@@ -2,7 +2,7 @@
 
 A multi-agent AI system that handles customer service and digital marketing for a small business, with the shop owner approving every important decision.
 
-**Course:** Applied AI Studio (Selected Topics in AI 1)
+**Course:** Selected Topics in Artificial Intelligence (2), 0135496
 **Team:** Digital Minds (Group 6)
 **Pilot business:** LeMoN Furniture, a furniture shop in Amman (real data, customer data kept off GitHub)
 **Status:** Phase 4 MVP, working end to end on one machine
